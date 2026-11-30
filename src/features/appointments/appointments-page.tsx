@@ -25,11 +25,7 @@ import {
 } from "lucide-react";
 import { GeneralHeader } from "@/components/header";
 import { SearchToolbar, ActionButtons } from "@/components/entity-ui";
-import {
-  TableWorking,
-  type TableColumn,
-  type DataPerPage,
-} from "@/components/table";
+import { TablePagination, type DataPerPage } from "@/components/table";
 import {
   AppearArticle,
   AppearGroup,
@@ -46,18 +42,10 @@ import {
   AppointmentDetailsModal,
   AppointmentActionModal,
 } from "@/components/modals/appointments";
+import { AppointmentCard } from "./appointment-card";
 import { getAppointments, rescheduleAppointment } from "./requests";
-import {
-  paymentLabels,
-  type AppointmentSummary,
-  type Appointment,
-} from "./schemas";
-import {
-  appointmentDate,
-  localDate,
-  money,
-  normalize,
-} from "@/features/shared/format";
+import { type AppointmentSummary, type Appointment } from "./schemas";
+import { localDate, money, normalize } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
 import { getErrorMessage } from "@/lib/query";
 import type { ServerError } from "@/lib/types";
@@ -271,78 +259,6 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
   }
   const selectedAppointment = records.find((item) => item.id === detailId);
   const groups = Object.groupBy(records, (item) => item.datetime.slice(0, 10));
-  const columns: TableColumn<AppointmentSummary>[] = [
-    {
-      label: "Fecha y hora",
-      key: "datetime",
-      render: (item) => appointmentDate(item.datetime),
-      width: "190px",
-    },
-    {
-      label: "Mascota / Responsable",
-      key: "petName",
-      render: (item) => (
-        <div>
-          <p className="font-semibold">{item.petName}</p>
-          <p className="text-base-content/55 text-xs">{item.clientName}</p>
-        </div>
-      ),
-      width: "1.5fr",
-    },
-    {
-      label: "Servicios",
-      key: "services",
-      render: (item) => item.services.join(", "),
-      width: "1.5fr",
-    },
-    {
-      label: "Estado",
-      key: "state",
-      render: (item) => (
-        <span
-          className={
-            item.state === "COMPLETED"
-              ? "badge badge-sm badge-success badge-outline"
-              : "badge badge-sm badge-warning badge-outline"
-          }
-        >
-          {item.state === "COMPLETED" ? "Completado" : "Agendado"}
-        </span>
-      ),
-      width: "120px",
-    },
-    {
-      label: "Total",
-      key: "netPrice",
-      render: (item) => money(item.netPrice),
-      width: "120px",
-    },
-    {
-      label: "Pago",
-      key: "paymentMethod",
-      render: (item) =>
-        item.paymentMethod
-          ? paymentLabels[item.paymentMethod]
-          : "Sin registrar",
-      width: "130px",
-    },
-    {
-      label: "Acciones",
-      key: "actions",
-      sortable: false,
-      render: (item) => (
-        <AppointmentActions
-          appointment={item}
-          canWrite={canWrite}
-          isAdmin={isAdmin}
-          onView={() => setDetailId(item.id)}
-          onEdit={() => setUpdateId(item.id)}
-          onAction={(type) => setAction({ appointment: item, type })}
-        />
-      ),
-      width: "170px",
-    },
-  ];
   return (
     <AppearGroup className="grid-page flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -388,7 +304,7 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
                 )}
                 onClick={() => setDisplay(value)}
               >
-                {value === "calendar" ? "Calendario" : "Tabla"}
+                {value === "calendar" ? "Calendario" : "Tarjetas"}
               </button>
             ))}
           </AppearItem>
@@ -507,35 +423,15 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
         </AppearItem>
       ) : !validRange ? (
         <ErrorInformer message="Seleccioná un rango válido de hasta 62 días." />
-      ) : view === "table" ? (
-        <AppearItem className="min-h-0 flex-1 overflow-hidden">
-          <TableWorking<AppointmentSummary>
-            ariaLabel="Tabla de turnos"
-            itemLabel="turnos"
-            columns={columns}
-            searchInput={filter}
-            emptySign="Sin turnos"
-            data={records.slice((page - 1) * limit, page * limit)}
-            loading={appointmentsQuery.isPending}
-            error={appointmentsQuery.error}
-            pagination={{
-              page,
-              limit,
-              total: records.length,
-              setPage,
-              changeLimit: (v) => {
-                setLimit(v);
-                setPage(1);
-              },
-              showPageSize: true,
-            }}
-            onAdd={canWrite ? () => setIsCreateModalOpen(true) : undefined}
-          />
-        </AppearItem>
       ) : appointmentsQuery.isPending ? (
         <CardsSkeleton
-          count={4}
-          className="min-h-0 flex-1 overflow-hidden xl:grid-cols-2"
+          count={view === "table" ? 8 : 4}
+          className={cn(
+            "min-h-0 flex-1 overflow-hidden",
+            view === "table"
+              ? "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+              : "xl:grid-cols-2",
+          )}
         />
       ) : appointmentsQuery.isError ? (
         <ErrorState
@@ -544,6 +440,43 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
             void appointmentsQuery.refetch();
           }}
         />
+      ) : records.length && view === "table" ? (
+        <AppearItem className="flex min-h-0 flex-1 flex-col gap-3">
+          {/* pt-2.5 leaves room for the maintenance ribbon above each card. */}
+          <AppearList
+            aria-label="Turnos"
+            className="grid min-h-0 flex-1 auto-rows-max content-start gap-3 overflow-y-auto pt-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+          >
+            {records.slice((page - 1) * limit, page * limit).map((item) => (
+              <AppointmentCard key={item.id} appointment={item}>
+                <AppointmentActions
+                  appointment={item}
+                  canWrite={canWrite}
+                  isAdmin={isAdmin}
+                  onView={() => setDetailId(item.id)}
+                  onEdit={() => setUpdateId(item.id)}
+                  onAction={(type) => setAction({ appointment: item, type })}
+                />
+              </AppointmentCard>
+            ))}
+          </AppearList>
+          <div className="bg-base-100 border-base-300 rounded-box shrink-0 overflow-hidden border">
+            <TablePagination
+              itemLabel="turnos"
+              pagination={{
+                page,
+                limit,
+                total: records.length,
+                setPage,
+                changeLimit: (value) => {
+                  setLimit(value);
+                  setPage(1);
+                },
+                showPageSize: true,
+              }}
+            />
+          </div>
+        </AppearItem>
       ) : records.length ? (
         <AppearList className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
           {Object.entries(groups).map(([day, appointments]) => (

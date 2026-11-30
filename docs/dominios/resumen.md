@@ -1,0 +1,40 @@
+---
+fuentes:
+  - src/features/dashboard/dashboard-page.tsx
+  - src/features/dashboard/daily-income-chart.tsx
+  - src/features/dashboard/example-data.ts
+  - src/components/date.tsx
+verificado: 2026-11-24
+---
+
+# Resumen (dashboard)
+
+## Qué es real y qué es de ejemplo
+
+El backend no tiene endpoints de ventas, caja, reportes, horas trabajadas ni recordatorios. Se decidió mostrar datos de ejemplo fijos hasta que existan. **No inventes endpoints para estos datos.**
+
+| Dato | Origen |
+| --- | --- |
+| Turnos del mes (completados y programados) | Real: turnos del mes elegido |
+| Ganancia de turnos | Real: suma de `netPrice` de los completados |
+| Días con turnos | Real |
+| Gráfico diario (ganancia, completados, programados) | Real |
+| Ganancia por ventas y cantidad de ventas | **Ejemplo fijo** (`example-data.ts`) |
+| Horas trabajadas | **Ejemplo fijo** |
+| Hora de salida de los próximos turnos | **Ejemplo fijo**: inicio + 90 minutos |
+| Botón "Enviar recordatorio" | Deshabilitado ("Próximamente") |
+
+## Fecha elegida
+
+- El selector es un día, no un mes. El mes de ese día define todos los totales y el gráfico.
+- El día elegido queda marcado en el gráfico. Tocar una barra cambia la fecha del selector. El gráfico es controlado (`selectedIndex` y `onSelect`).
+- Arranca en el día de hoy.
+
+## Próximos turnos
+
+- Solo `SCHEDULED`, desde ayer hasta 30 días adelante, filtrados a los que empiezan ahora o después. Se muestran los 4 primeros.
+- La raza no viene en el resumen del turno: se busca con `GET /api/pets/{id}`, con la misma clave que usa el detalle de mascota.
+
+## Problemas conocidos
+
+- **"Ganancia del mes" suma la ganancia real de turnos más las ventas de ejemplo fijas**, en cualquier mes. El total mezcla datos reales con inventados.

@@ -1,0 +1,11 @@
+{
+  "docsDir": "docs",
+  "repos": {
+    "backend": { "path": "../woofdesk-backend", "ref": "origin/main" }
+  },
+  "coverage": {
+    "type": "next-app",
+    "appDir": "src/app",
+    "mapFile": "docs/mapa-de-vistas.md"
+  }
+}

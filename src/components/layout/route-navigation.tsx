@@ -40,6 +40,17 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     </NavigationContext>
   );
 }
+/**
+ * The pathname the user is heading to while a navigation is pending, so
+ * navigation chrome marks the destination on click instead of after load.
+ */
+export function useActivePathname() {
+  const navigation = use(NavigationContext);
+  const pathname = usePathname();
+  return navigation?.pending && navigation.targetPathname
+    ? navigation.targetPathname
+    : pathname;
+}
 export function NavigationLink({
   href,
   onClick,

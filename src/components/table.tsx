@@ -557,4 +557,4 @@ export function TableLoading() {
   );
 }
 
-export { TableWorking };
+export { TableWorking, TablePagination };

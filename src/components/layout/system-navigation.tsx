@@ -1,8 +1,11 @@
 "use client";
 import { InfoIcon, MenuIcon, PawPrintIcon, LogOutIcon } from "lucide-react";
-import { NavigationLink as Link } from "@/components/layout/route-navigation";
+import {
+  NavigationLink as Link,
+  useActivePathname,
+} from "@/components/layout/route-navigation";
 import Image from "next/image";
-import { useParams, usePathname } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Sheet, SheetContent } from "@/components/shadcn/sheet";
 import { ErrorAlert } from "@/components/forms";
@@ -25,7 +28,7 @@ function Brand() {
 }
 function NavigationContent({ onNavigate }: { onNavigate?: () => void }) {
   const session = useSession();
-  const pathname = usePathname();
+  const pathname = useActivePathname();
   const logout = useLogout();
   const params = useParams<{ org: string }>();
   // The URL segment keeps links working while /me is pending or failed.

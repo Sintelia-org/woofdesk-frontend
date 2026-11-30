@@ -54,6 +54,8 @@
   --color-info-ink: #3f5a66;
   --color-chart-bar: #d0663f;
   --color-chart-scheduled: #c9a77f;
+  /* Tongue of the login dog; no theme color is pink enough. */
+  --color-mascot-tongue: #e57886;
   --breakpoint-xxs: 30rem;
   --breakpoint-xs: 35rem;
   --breakpoint-3xl: 105rem;
@@ -61,6 +63,84 @@
      so the bar only completes when its owner unmounts. */
   --animate-route-progress: route-progress 8s cubic-bezier(0.1, 0.7, 0.3, 1)
     forwards;
+
+  /* Loading screen dog: CSS-only so it moves before the app hydrates. */
+  --animate-dog-bob: dog-bob 0.8s ease-in-out infinite;
+  --animate-ear-flop: ear-flop 0.8s ease-in-out infinite;
+  --animate-tail-wag: tail-wag 0.32s ease-in-out infinite alternate;
+  --animate-paw-step: paw-step 1.6s ease-in-out infinite;
+  --animate-bubble-rise: bubble-rise 2.4s ease-in infinite;
+  --animate-loading-tip: loading-tip 7.5s ease-in-out infinite;
+
+  @keyframes dog-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+  /* --flop is 1 for the left ear and -1 for the right one. */
+  @keyframes ear-flop {
+    0%,
+    100% {
+      transform: rotate(0deg);
+    }
+    50% {
+      transform: rotate(calc(var(--flop, 1) * 8deg));
+    }
+  }
+  @keyframes tail-wag {
+    from {
+      transform: rotate(-14deg);
+    }
+    to {
+      transform: rotate(18deg);
+    }
+  }
+  @keyframes paw-step {
+    0%,
+    100% {
+      opacity: 0.18;
+      transform: scale(0.85);
+    }
+    15%,
+    45% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes bubble-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(0) scale(0.6);
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-48px) scale(1);
+    }
+  }
+  /* Three tips share one cycle, each delayed by a third of it. */
+  @keyframes loading-tip {
+    0% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    5%,
+    30% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    35%,
+    100% {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
 
   @keyframes route-progress {
     from {

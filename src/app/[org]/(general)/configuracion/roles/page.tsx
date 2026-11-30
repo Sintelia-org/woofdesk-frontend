@@ -16,7 +16,7 @@ const everyone = ["ADMIN", "RECEPTIONIST", "GROOMER"];
 const frontDesk = ["ADMIN", "RECEPTIONIST"];
 const adminOnly = ["ADMIN"];
 
-// Mirrors the backend's authorization rules (docs/backend-integration.md,
+// Mirrors the backend's authorization rules (docs/dominios/acceso/sesion-y-permisos.md,
 // "Roles"). Roles are a read-only system catalog, so this is informative:
 // the server enforces every rule on its own.
 const permissionGroups = [

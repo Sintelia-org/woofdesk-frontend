@@ -167,12 +167,22 @@ Preferí extender un componente, schema, función de request, provider, store o 
 
 ## Skills locales
 
+- `frontend-design`: guía de diseño de Anthropic; usala al diseñar o rediseñar vistas, modales y otra UI visual.
 - `security-review`: usala para autenticación, autorización, inputs, uploads, secretos, endpoints o datos sensibles.
 - `settings-catalog-crud`: usala para catálogos administrativos; adaptá su contrato al dominio de gestión de peluquerías y nunca inventes endpoints.
 - `vercel-composition-patterns`: usala al diseñar APIs de componentes reutilizables o refactorizar composición.
 - `vercel-react-best-practices`: usala siempre que escribas o revises código React/Next.js.
+- `docs-sync`: usala antes del cierre de cualquier cambio que toque comportamiento, reglas de negocio, vistas/rutas, payloads o el contrato con el backend, y para auditar `docs/`.
 
 Las skills están en `.claude/skills/`. Invocá la skill seleccionada con la herramienta Skill (o leé su `SKILL.md` completo) antes de modificar la tarea y seguí sus referencias cuando corresponda.
+
+## Base de conocimiento del proyecto (`docs/`)
+
+`docs/` guarda el conocimiento del dominio que el código no muestra solo: el glosario, el mapa de nombres de la UI o de tickets a rutas y archivos, las reglas de negocio por dominio y el contrato con `woofdesk-backend`. Empezá por `docs/README.md`.
+
+- Antes de trabajar en un dominio, leé su doc. Los pedidos y tickets usan nombres de la UI; resolvelos con `docs/mapa-de-vistas.md`.
+- Los docs describen el código; no lo reemplazan. Si un doc contradice el código, confiá en el código y corregí el doc.
+- Todo cambio que agregue, renombre o elimine una vista, o que cambie una regla de negocio, un payload, un endpoint o el contrato con el backend, tiene que actualizar los docs afectados en el mismo cambio. Usá la skill `docs-sync` antes del cierre.
 
 ## Antes de implementar
 
@@ -208,7 +218,8 @@ Después de implementar, informá brevemente:
 - cualquier desviación intencional de un patrón cercano y por qué fue necesaria;
 - archivos modificados;
 - comandos de validación ejecutados y sus resultados reales;
-- problemas pendientes o verificaciones manuales necesarias.
+- problemas pendientes o verificaciones manuales necesarias;
+- docs actualizados en `docs/`, o por qué no hizo falta.
 
 Mantené el cierre conciso y omití explicaciones no relacionadas.
 
@@ -218,8 +229,9 @@ Mantené el cierre conciso y omití explicaciones no relacionadas.
 - Ubicá formularios y mutaciones de cada entidad en `src/components/modals/{entidad}.tsx`. Usá valores iniciales respaldados por schemas, acciones pendientes/deshabilitadas, errores inline e invalidá todas las claves de la organización afectadas después de guardar.
 - Las vistas autenticadas viven en `src/app/[org]/(general)/`. Incluí el ID de la organización autenticada en las query keys y limpiá la caché cuando cambie la autenticación.
 - Verificá métodos de controllers, records de request/response y reglas de servicios antes de agregar una operación. Los catálogos de consulta deben conservarse así; activar no es eliminar. No inventes endpoints, estadísticas ni campos.
-- Leé `docs/backend-integration.md` para consultar endpoints, permisos, contrato CSRF, limitación de la URL de organización, paginación y convenciones de fechas y horarios.
+- Leé `docs/backend/contrato.md` para cookies, CSRF, errores, paginación y convenciones de fechas, y los docs de `docs/dominios/` para las reglas y permisos de cada dominio.
 - Cada vista de entidad necesita título/icono, buscador y acción de alta cuando la API y el rol permitan crear. Usá TableWorking por defecto; se pueden usar cards para catálogos o agenda. Conservá los indicadores de carga funcionales.
 - Las vistas se animan elemento por elemento con las primitivas de `src/components/appear.tsx`: `AppearGroup` como raíz de la vista, `GeneralHeader` y `SearchToolbar` como elementos ya integrados, `AppearItem` para bloques de contenido, y `AppearList` con `AppearArticle` para tarjetas que se montan después de cargar sus datos. Mantené las animaciones por debajo de unos 300 ms; `MotionConfig reducedMotion="user"` en `NavigationViewport` respeta el movimiento reducido. Formularios, menús, modales, paneles y el interior de las tablas siguen siendo inmediatos.
 - Mientras una vista carga, mostrá su skeleton en lugar de un loader genérico. `RouteSkeleton` en `src/components/skeletons.tsx` sirve tanto para el overlay de navegación pendiente como para `loading.tsx`; cuando cambie el layout de una vista, actualizá su entrada ahí. Los estados de carga dentro de la vista usan las piezas de skeleton equivalentes (`TableLoading`, `CardsSkeleton`, `ChartSkeleton`).
 - Usá Recharts para los gráficos. Tomá los colores de los tokens del tema (`--color-chart-*`, `base-*`, `neutral`), nunca valores hex en los componentes, y ofrecé una tabla de datos accesible cuando el gráfico esté oculto para tecnologías de asistencia.
+- Los detalles de peluquería se reutilizan, no se reinventan: la utilidad `awning` (diálogos, superficies tipo vidriera; se tiñe con `--awning-color`), `PawTrail` y `BubbleCluster` de `src/components/backdrop.tsx` para capas de fondo, `HangingSign` para estados vacíos sin datos, y una huella como marcador del ítem de navegación activo. Mantenelos decorativos (`aria-hidden`, sin eventos de puntero), detrás del contenido y fuera de tablas y formularios.

@@ -172,8 +172,17 @@ Prefer extending an existing component, schema, request function, provider, stor
 - `settings-catalog-crud`: use for administrative catalogs; adapt its contract to the grooming-management domain and never invent endpoints.
 - `vercel-composition-patterns`: use when designing reusable component APIs or refactoring component composition.
 - `vercel-react-best-practices`: use whenever writing or reviewing React/Next.js code.
+- `docs-sync`: use before the final report of any change that touches behavior, business rules, views/routes, payloads or the backend contract, and when auditing `docs/`.
 
 Skills live in `.claude/skills/`. Invoke the selected skill with the Skill tool (or read its complete `SKILL.md`) before making task changes, and follow its referenced instructions as required.
+
+## Project knowledge base (`docs/`)
+
+`docs/` holds the domain knowledge that the code does not show on its own: the glossary, the map from UI/ticket names to routes and files, business rules per domain, and the contract with `woofdesk-backend`. Start from `docs/README.md`.
+
+- Before working on a domain, read its doc. Requests and tickets use UI names; resolve them with `docs/mapa-de-vistas.md`.
+- Docs describe the code; they do not override it. If a doc contradicts the code, trust the code and fix the doc.
+- Every change that adds, renames, or removes a view, or that changes a business rule, payload, endpoint, or backend contract, must update the affected docs in the same change. Use the `docs-sync` skill before the final report.
 
 ## Before implementing
 
@@ -209,7 +218,8 @@ After implementation, briefly report:
 - any intentional deviation from a nearby pattern and why;
 - files modified;
 - validation commands and their real outcomes;
-- unresolved issues or manual verification still required.
+- unresolved issues or manual verification still required;
+- docs updated under `docs/`, or why none was needed.
 
 Keep the handoff concise and omit unrelated explanation.
 
@@ -219,7 +229,7 @@ Keep the handoff concise and omit unrelated explanation.
 - Put each entity's forms and mutations in `src/components/modals/{entity}.tsx`. Use schema-backed defaults, pending/disabled actions, inline errors and invalidate all affected organization-scoped keys after success.
 - Authenticated tenant screens live in `src/app/[org]/(general)/`. Include the authenticated organization ID in query keys and clear cached data when authentication changes.
 - Verify controller methods, request/response records and service rules before adding an operation. Read-only catalogs must remain read-only; activation is not deletion. Do not invent endpoints, statistics or fields.
-- Read `docs/backend-integration.md` for the current endpoint matrix, permissions, CSRF contract, organization URL limitation, pagination and date/time conventions.
+- Read `docs/backend/contrato.md` for cookies, CSRF, errors, pagination and date conventions, and the docs under `docs/dominios/` for per-domain rules and permissions.
 - Every entity screen needs an icon/title, search and an add action when the API and role allow creation. Use TableWorking by default; cards may replace it for catalogs or agenda content. Retain functional loading indicators.
 - Views animate element by element with the primitives in `src/components/appear.tsx`: `AppearGroup` as the view root, `GeneralHeader` and `SearchToolbar` as built-in items, `AppearItem` for content blocks, and `AppearList` with `AppearArticle` for cards that mount after their data loads. Keep animations under about 300 ms; `MotionConfig reducedMotion="user"` in `NavigationViewport` honors reduced motion. Forms, menus, modals, drawers and table internals stay immediate.
 - While a view loads, show its skeleton instead of a generic loader. `RouteSkeleton` in `src/components/skeletons.tsx` serves both the pending-navigation overlay and `loading.tsx`; when a view's layout changes, update its entry there. In-view pending states use the matching skeleton pieces (`TableLoading`, `CardsSkeleton`, `ChartSkeleton`).

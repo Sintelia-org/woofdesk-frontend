@@ -26,3 +26,5 @@ Usá esta skill cuando el usuario pida una vista para listar y administrar una e
 ## Cierre
 
 Ejecutá las validaciones indicadas por `CLAUDE.md`. Informá qué cambió, qué se verificó y qué falta probar contra el backend. Si el contrato no está confirmado, no describas la integración como funcional.
+
+Con la skill `docs-sync`, registrá la vista nueva en `docs/mapa-de-vistas.md`, sumá los términos nuevos a `docs/glosario.md` y documentá las reglas del catálogo en su doc de `docs/dominios/`.
