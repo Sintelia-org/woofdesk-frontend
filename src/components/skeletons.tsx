@@ -124,6 +124,27 @@ export function CardsSkeleton({
   );
 }
 
+export function ListSkeleton({ count }: { count: number }) {
+  return (
+    <div className="flex flex-col">
+      {Array.from({ length: count }, (_, index) => (
+        <div
+          key={index}
+          className="border-base-300 flex items-center gap-3 border-b py-3 last:border-b-0"
+        >
+          <Bone className="h-12 w-11 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Bone className="h-3.5 w-32 rounded-full" />
+            <Bone className="h-4 w-24 rounded-full" />
+          </div>
+          <Bone className="rounded-field size-9 shrink-0" />
+          <Bone className="rounded-field h-9 w-28 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function DashboardSkeleton() {
   return (
     <>
@@ -142,9 +163,9 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="flex flex-col gap-3.5">
+      <div className="bg-base-100 border-base-300 rounded-box flex flex-col gap-3.5 border p-4.5 xl:max-w-1/2">
         <Bone className="h-6 w-44" />
-        <CardsSkeleton count={4} className="sm:grid-cols-2 xl:grid-cols-4" />
+        <ListSkeleton count={4} />
       </div>
       <ChartSkeleton />
     </>
@@ -170,7 +191,7 @@ function TabsSkeleton() {
   );
 }
 
-export function RouteSkeleton({ pathname }: { pathname: string }) {
+function routeSkeletonFor(pathname: string) {
   // Authenticated paths are /{org}/{view}/... and /{org}/configuracion/{tab}.
   const [, , view = "", tab = ""] = pathname.split("/");
   const isSettings = view === "configuracion";
@@ -178,7 +199,15 @@ export function RouteSkeleton({ pathname }: { pathname: string }) {
     routeSkeletons[isSettings ? tab : view] ??
     (isSettings ? routeSkeletons.cuenta : undefined) ??
     fallbackSkeleton;
-  const scrolls = config.body === "dashboard" || !config.toolbar;
+  return {
+    config,
+    isSettings,
+    scrolls: config.body === "dashboard" || !config.toolbar,
+  };
+}
+
+export function RouteSkeleton({ pathname }: { pathname: string }) {
+  const { config, isSettings, scrolls } = routeSkeletonFor(pathname);
   return (
     <div
       role="status"
@@ -193,6 +222,39 @@ export function RouteSkeleton({ pathname }: { pathname: string }) {
         subtitle={isSettings || config.body === "dashboard"}
       />
       {isSettings ? <TabsSkeleton /> : null}
+      <ContentSkeleton config={config} />
+    </div>
+  );
+}
+
+/** A settings tab's content while the layout's header and tabs stay put. */
+export function SettingsTabSkeleton({ pathname }: { pathname: string }) {
+  const { config, scrolls } = routeSkeletonFor(pathname);
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={cn(
+        "flex h-full min-h-0 min-w-0 flex-col",
+        scrolls ? "gap-5 overflow-y-auto" : "gap-4 overflow-hidden",
+      )}
+    >
+      <span className="sr-only">Cargando sección…</span>
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <Bone className="h-7 w-40 rounded-lg" />
+          <Bone className="h-3.5 w-72 max-w-full rounded-full" />
+        </div>
+        {config.button ? <Bone className="rounded-field h-8 w-36" /> : null}
+      </div>
+      <ContentSkeleton config={config} />
+    </div>
+  );
+}
+
+function ContentSkeleton({ config }: { config: RouteSkeletonConfig }) {
+  return (
+    <>
       {config.toolbar ? <ToolbarSkeleton filters={config.filters} /> : null}
       {config.body === "dashboard" ? (
         <DashboardSkeleton />
@@ -211,6 +273,6 @@ export function RouteSkeleton({ pathname }: { pathname: string }) {
           )}
         />
       )}
-    </div>
+    </>
   );
 }

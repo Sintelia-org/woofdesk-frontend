@@ -3,7 +3,32 @@ import { FormDatePicker } from "@/components/date";
 import { FormSelect } from "@/components/select-input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BoneIcon,
+  CakeIcon,
+  CatIcon,
+  CircleCheckIcon,
+  CircleOffIcon,
+  DogIcon,
+  MarsIcon,
+  NotebookPenIcon,
+  PawPrintIcon,
+  RulerIcon,
+  ScissorsIcon,
+  ShieldCheckIcon,
+  TriangleAlertIcon,
+  UserRoundIcon,
+  VenusIcon,
+  WeightIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useForm } from "react-hook-form";
+import {
+  DetailChip,
+  DetailFact,
+  DetailNote,
+  DetailTitle,
+} from "@/components/detail";
 import { toast } from "sonner";
 import { Modal, AlertWithMutationModal } from "@/components/modal";
 import { Field } from "@/components/shadcn/field";
@@ -345,11 +370,17 @@ export function PetDetailsModal({
     retry: false,
   });
   const pet = petQuery.data;
+  const SpeciesIcon = speciesIcons[pet?.species ?? "OTHER"];
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={pet ? pet.name : "Ficha de la mascota"}
+      title={
+        <DetailTitle Icon={SpeciesIcon}>
+          {pet ? pet.name : "Ficha de la mascota"}
+        </DetailTitle>
+      }
+      description={pet ? `Ficha de ${pet.name}` : "Ficha de la mascota"}
     >
       {petQuery.isPending ? (
         <LoadingSpinner aria-label="Cargando ficha" />
@@ -357,47 +388,109 @@ export function PetDetailsModal({
         <ErrorAlert message={getErrorMessage(petQuery.error)} />
       ) : pet ? (
         <div className="flex flex-col gap-4">
-          <p className="text-base-content/65 text-sm">
-            Responsable: {pet.clientName}
-          </p>
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-sm">
-            <dt>Especie</dt>
-            <dd>{speciesLabels[pet.species]}</dd>
-            <dt>Raza</dt>
-            <dd>{pet.breedName || "Mestizo / Sin informar"}</dd>
-            <dt>Sexo</dt>
-            <dd>{pet.gender ? genderLabels[pet.gender] : "Sin informar"}</dd>
-            <dt>Tamaño</dt>
-            <dd>{pet.size ? sizeLabels[pet.size] : "Sin informar"}</dd>
-            <dt>Manto</dt>
-            <dd>{pet.fur ? furLabels[pet.fur] : "Sin informar"}</dd>
-            <dt>Nacimiento</dt>
-            <dd>
-              {pet.birthdate
-                ? new Date(pet.birthdate + "T12:00:00").toLocaleDateString(
-                    "es-AR",
-                  )
-                : "Sin informar"}
-            </dd>
-            <dt>Peso</dt>
-            <dd>{pet.weight !== null ? `${pet.weight} kg` : "Sin informar"}</dd>
-            <dt>Alergias</dt>
-            <dd className={pet.allergy ? "text-warning font-semibold" : ""}>
-              {pet.allergy ? "Sí" : "No"}
-            </dd>
-            <dt>Estado</dt>
-            <dd>{pet.active ? "Activo" : "Inactivo"}</dd>
-          </dl>
-          <div className="bg-secondary/10 rounded-xl p-4">
-            <h3 className="mb-2 text-sm font-semibold">
-              Cuidados e información
-            </h3>
-            <p className="text-base-content/70 text-sm whitespace-pre-wrap">
-              {pet.info || "Sin información adicional."}
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <DetailChip Icon={UserRoundIcon} label="Responsable">
+              {pet.clientName}
+            </DetailChip>
+            <DetailChip Icon={SpeciesIcon}>
+              {speciesLabels[pet.species]}
+            </DetailChip>
+            <DetailChip
+              Icon={pet.active ? CircleCheckIcon : CircleOffIcon}
+              tone={pet.active ? "success" : "muted"}
+            >
+              {pet.active ? "Activa" : "Inactiva"}
+            </DetailChip>
           </div>
+
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <DetailFact Icon={BoneIcon} label="Raza" className="col-span-2">
+              {pet.breedName || "Mestizo / Sin informar"}
+            </DetailFact>
+            <DetailFact
+              Icon={
+                pet.gender === "MALE"
+                  ? MarsIcon
+                  : pet.gender === "FEMALE"
+                    ? VenusIcon
+                    : PawPrintIcon
+              }
+              label="Sexo"
+            >
+              {pet.gender ? genderLabels[pet.gender] : "Sin informar"}
+            </DetailFact>
+            <DetailFact Icon={RulerIcon} label="Tamaño">
+              {pet.size ? sizeLabels[pet.size] : "Sin informar"}
+            </DetailFact>
+            <DetailFact Icon={ScissorsIcon} label="Manto">
+              {pet.fur ? furLabels[pet.fur] : "Sin informar"}
+            </DetailFact>
+            <DetailFact Icon={WeightIcon} label="Peso">
+              {pet.weight !== null
+                ? `${pet.weight.toLocaleString("es-AR")} kg`
+                : "Sin informar"}
+            </DetailFact>
+            <DetailFact
+              Icon={CakeIcon}
+              label="Nacimiento"
+              className="col-span-2"
+            >
+              {pet.birthdate ? (
+                <>
+                  {birthdateFormat.format(
+                    new Date(pet.birthdate + "T12:00:00"),
+                  )}
+                  <span className="text-base-content/60 font-normal">
+                    {" "}
+                    · {petAge(pet.birthdate)}
+                  </span>
+                </>
+              ) : (
+                "Sin informar"
+              )}
+            </DetailFact>
+            <DetailFact
+              Icon={pet.allergy ? TriangleAlertIcon : ShieldCheckIcon}
+              label="Alergias"
+              tone={pet.allergy ? "warning" : "default"}
+              className="col-span-2 sm:col-span-1"
+            >
+              {pet.allergy ? "Sí" : "No"}
+            </DetailFact>
+          </dl>
+
+          <DetailNote Icon={NotebookPenIcon} title="Cuidados e información">
+            {pet.info || "Sin información adicional."}
+          </DetailNote>
         </div>
       ) : null}
     </Modal>
   );
+}
+
+const speciesIcons = {
+  DOG: DogIcon,
+  CAT: CatIcon,
+  OTHER: PawPrintIcon,
+} satisfies Record<Pet["species"], LucideIcon>;
+
+const birthdateFormat = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+// Birthdates are calendar dates; noon keeps a DST shift from moving the day.
+function petAge(birthdate: string) {
+  const born = new Date(birthdate + "T12:00:00");
+  const now = new Date();
+  const months =
+    (now.getFullYear() - born.getFullYear()) * 12 +
+    now.getMonth() -
+    born.getMonth() -
+    (now.getDate() < born.getDate() ? 1 : 0);
+  if (months < 1) return "menos de un mes";
+  if (months < 12) return months === 1 ? "1 mes" : `${months} meses`;
+  const years = Math.floor(months / 12);
+  return years === 1 ? "1 año" : `${years} años`;
 }

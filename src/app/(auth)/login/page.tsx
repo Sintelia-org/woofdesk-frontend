@@ -17,11 +17,7 @@ import { LoadingScreen, RouteProgressBar } from "@/components/loading";
 import { getErrorMessage } from "@/lib/query";
 import { useSession } from "@/features/session/session.client";
 import { loginResponseSchema } from "@/features/session/session.common";
-import { LoginBackdrop } from "./login-backdrop";
-import { LoginDog, type DogMood } from "./login-dog";
-
-// Email length at which the dog's eyes reach the end of the field.
-const READ_FULL_LENGTH = 28;
+import { DitherSalon, type SalonMood } from "./dither-salon";
 
 type Input = z.infer<typeof inputSchema>;
 const inputSchema = z.object({
@@ -47,12 +43,11 @@ export default function LoginPage() {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isRecoveryPasswordModalOpen, setIsRecoveryPasswordModalOpen] =
     useState(false);
-  const [focusedField, setFocusedField] = useState<"email" | "password">();
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors },
   } = useForm<Input>({
     resolver: zodResolver(inputSchema),
@@ -90,21 +85,16 @@ export default function LoginPage() {
         )
     : undefined;
 
-  // The dog mirrors the form: typing the password always wins, so it hides
-  // its eyes even right after an error.
-  const dogMood: DogMood =
+  // The dog mirrors the form: it closes its eyes while a hidden password is
+  // typed, even right after an error.
+  const dogMood: SalonMood =
     mutation.isSuccess || isRedirecting
       ? "happy"
-      : focusedField === "password"
-        ? isPasswordVisible
-          ? "peek"
-          : "hide"
-        : focusedField === "email"
-          ? "read"
-          : submitError
-            ? "sad"
-            : "idle";
-  const readProgress = Math.min(watch("email").length / READ_FULL_LENGTH, 1);
+      : isPasswordFocused && !isPasswordVisible
+        ? "shy"
+        : submitError
+          ? "sad"
+          : "idle";
 
   // The form only appears once /me confirms there is no session; an existing
   // session keeps the loading screen until the dashboard route commits.
@@ -112,46 +102,37 @@ export default function LoginPage() {
   if (session.data) return <LoadingScreen />;
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-white">
-      <LoginBackdrop />
+    <main className="bg-base-100 relative grid min-h-screen lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       {isRedirecting ? (
         <RouteProgressBar label="Redirigiendo al panel" />
       ) : null}
-      <div className="relative mx-auto grid min-h-screen w-full max-w-6xl items-center gap-12 px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-20 lg:py-14">
-        <div className="flex flex-col gap-10 lg:h-full lg:justify-between">
-          <Image
-            src="/brand/woofdesk-logo.webp"
-            alt="WoofDesk"
-            width={1820}
-            height={356}
-            priority
-            className="h-8 w-auto self-start"
-          />
-          <div>
-            <h1 className="text-neutral text-5xl font-semibold tracking-tight text-balance sm:text-6xl lg:text-[5.5rem] lg:leading-[0.95]">
-              Hola de nuevo.
-            </h1>
-            <p className="text-base-content/70 mt-6 max-w-md text-lg leading-relaxed">
-              Entrá para ver la agenda de hoy, tus clientes y sus perros.
-            </p>
-          </div>
-          <p className="text-base-content/60 hidden text-xs lg:block">
-            © {new Date().getFullYear()} WoofDesk
-          </p>
-        </div>
+      <DitherSalon
+        mood={dogMood}
+        className="h-[44vh] min-h-80 lg:sticky lg:top-0 lg:h-screen"
+      />
+
+      <div className="flex flex-col gap-10 px-6 py-8 sm:px-10 lg:justify-between lg:px-16 lg:py-12">
+        <Image
+          src="/brand/woofdesk-logo.webp"
+          alt="WoofDesk"
+          width={1820}
+          height={356}
+          priority
+          className="h-8 w-auto self-start"
+        />
 
         <div className="mx-auto w-full max-w-md">
-          {/* The dog's paws rest on the top edge of the form. */}
-          <LoginDog
-            mood={dogMood}
-            readProgress={readProgress}
-            className="relative z-10 mx-auto -mb-8 block w-72"
-          />
+          <h1 className="text-neutral text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            Hola de nuevo.
+          </h1>
+          <p className="text-base-content/70 mt-3 leading-relaxed font-medium">
+            Entrá para ver la agenda de hoy, tus clientes y sus perros.
+          </p>
           <form
             onSubmit={handleSubmit(onSubmit)}
             aria-busy={isSubmitting}
             noValidate
-            className="bg-base-200 flex flex-col gap-5 rounded-[1.75rem] px-7 pt-10 pb-8 sm:px-9"
+            className="bg-base-200 mt-8 flex flex-col gap-5 rounded-[1.75rem] px-7 py-8 sm:px-9"
           >
             <div className="flex flex-col gap-1.5">
               <label htmlFor="email" className="text-sm font-semibold">
@@ -164,10 +145,7 @@ export default function LoginPage() {
                 aria-invalid={!!errors.email}
                 placeholder="vos@tupeluqueria.com"
                 className="input h-12 w-full bg-white"
-                onFocus={() => setFocusedField("email")}
-                {...register("email", {
-                  onBlur: () => setFocusedField(undefined),
-                })}
+                {...register("email")}
               />
               <ErrorLabel message={errors.email?.message} />
             </div>
@@ -192,14 +170,14 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   aria-invalid={!!errors.password}
                   className="input h-12 w-full bg-white pr-12"
-                  onFocus={() => setFocusedField("password")}
+                  onFocus={() => setIsPasswordFocused(true)}
                   {...register("password", {
-                    onBlur: () => setFocusedField(undefined),
+                    onBlur: () => setIsPasswordFocused(false),
                   })}
                 />
                 <button
                   type="button"
-                  // Keeps focus in the field, so the dog keeps its paws up.
+                  // Keeps focus in the field, so the dog's mood follows it.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setIsPasswordVisible((visible) => !visible)}
                   className="text-base-content/70 hover:text-base-content absolute top-0.5 right-0.5 flex size-11 cursor-pointer items-center justify-center rounded-sm"
@@ -237,10 +215,10 @@ export default function LoginPage() {
                   : "Ingresar"}
             </Button>
           </form>
-          <p className="text-base-content/60 mt-6 text-center text-xs lg:hidden">
-            © {new Date().getFullYear()} WoofDesk
-          </p>
         </div>
+        <p className="text-base-content/60 text-center text-xs lg:text-left">
+          © {new Date().getFullYear()} WoofDesk
+        </p>
       </div>
 
       {isRecoveryPasswordModalOpen ? (

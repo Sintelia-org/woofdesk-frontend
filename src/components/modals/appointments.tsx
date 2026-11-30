@@ -5,7 +5,28 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useState, type ReactNode } from "react";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import {
+  CalendarClockIcon,
+  CalendarDaysIcon,
+  CircleCheckIcon,
+  ClockIcon,
+  HistoryIcon,
+  NotebookPenIcon,
+  PlusIcon,
+  ReceiptTextIcon,
+  RefreshCwIcon,
+  ScissorsIcon,
+  Trash2Icon,
+  UserRoundIcon,
+  WalletIcon,
+} from "lucide-react";
+import {
+  DetailChip,
+  DetailFact,
+  DetailNote,
+  DetailServices,
+  DetailTitle,
+} from "@/components/detail";
 import { toast } from "sonner";
 import { Modal, AlertWithMutationModal } from "@/components/modal";
 import { Field } from "@/components/shadcn/field";
@@ -428,11 +449,23 @@ export function AppointmentDetailsModal({
     retry: false,
   });
   const appointment = query.data;
+  const completed = appointment?.state === "COMPLETED";
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Detalle del turno"
+      title={
+        <DetailTitle Icon={ScissorsIcon}>
+          {appointment
+            ? `Turno de ${appointment.petName}`
+            : "Detalle del turno"}
+        </DetailTitle>
+      }
+      description={
+        appointment
+          ? `Detalle del turno de ${appointment.petName}`
+          : "Detalle del turno"
+      }
       footer={children}
     >
       {query.isPending ? (
@@ -441,60 +474,141 @@ export function AppointmentDetailsModal({
         <ErrorAlert message={getErrorMessage(query.error)} />
       ) : appointment ? (
         <div className="flex flex-col gap-4">
-          <div>
-            <h3 className="text-xl font-semibold">{appointment.petName}</h3>
-            <p className="text-base-content/60 text-sm">
-              {appointment.clientName}, {appointmentDate(appointment.datetime)}
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <DetailChip Icon={UserRoundIcon} label="Responsable">
+              {appointment.clientName}
+            </DetailChip>
+            <DetailChip
+              Icon={completed ? CircleCheckIcon : CalendarClockIcon}
+              tone={completed ? "success" : "warning"}
+            >
+              {completed ? "Completado" : "Agendado"}
+            </DetailChip>
+            {appointment.maintenance ? (
+              <DetailChip Icon={RefreshCwIcon} tone="accent">
+                Mantenimiento
+              </DetailChip>
+            ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {appointment.services.map((service) => (
-              <span className="badge badge-outline" key={service.id}>
-                {service.name}
+
+          {/* Times use the device timezone, like the rest of the appointments. */}
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <DetailFact
+              Icon={CalendarDaysIcon}
+              label="Fecha"
+              className="col-span-2"
+            >
+              <span className="inline-block first-letter:uppercase">
+                {dayFormat.format(new Date(appointment.datetime))}
               </span>
-            ))}
-          </div>
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <dt>Estado</dt>
-            <dd>
-              {appointment.state === "COMPLETED" ? "Completado" : "Agendado"}
-            </dd>
-            <dt>Precio bruto</dt>
-            <dd>{money(appointment.grossPrice)}</dd>
-            {appointment.discounts.map((item) => (
-              <div className="col-span-full flex justify-between" key={item.id}>
-                <dt>Descuento: {item.concept}</dt>
-                <dd>−{money(item.amount)}</dd>
-              </div>
-            ))}
-            {appointment.surcharges.map((item) => (
-              <div className="col-span-full flex justify-between" key={item.id}>
-                <dt>Recargo: {item.concept}</dt>
-                <dd>+{money(item.amount)}</dd>
-              </div>
-            ))}
-            <dt className="font-semibold">Total</dt>
-            <dd className="font-semibold">{money(appointment.netPrice)}</dd>
-            <dt>Pago</dt>
-            <dd>
-              {appointment.paymentMethod
-                ? paymentLabels[appointment.paymentMethod]
-                : "Sin registrar"}
-            </dd>
-            <dt>Mantenimiento</dt>
-            <dd>{appointment.maintenance ? "Sí" : "No"}</dd>
+            </DetailFact>
+            <DetailFact
+              Icon={ClockIcon}
+              label="Hora"
+              className="col-span-2 sm:col-span-1"
+            >
+              <span className="tabular-nums">
+                {timeFormat.format(new Date(appointment.datetime))}
+              </span>
+            </DetailFact>
           </dl>
-          <p className="text-base-content/65 text-sm whitespace-pre-wrap">
+
+          <DetailServices
+            services={appointment.services.map((service) => service.name)}
+          />
+
+          <AppointmentReceipt appointment={appointment} />
+
+          <DetailNote Icon={NotebookPenIcon} title="Observaciones">
             {appointment.info || "Sin observaciones."}
-          </p>
-          <p className="text-base-content/45 border-t pt-3 text-xs">
-            Creado por {appointment.createdBy}. Última edición de{" "}
-            {appointment.updatedBy}, el {appointmentDate(appointment.updatedAt)}
-            .
+          </DetailNote>
+
+          <p className="text-base-content/60 flex items-start gap-2 text-xs">
+            <HistoryIcon
+              aria-hidden="true"
+              className="mt-px size-3.5 shrink-0"
+            />
+            <span>
+              Creado por {appointment.createdBy}. Última edición de{" "}
+              {appointment.updatedBy}, el{" "}
+              {appointmentDate(appointment.updatedAt)}
+            </span>
           </p>
         </div>
       ) : null}
     </Modal>
+  );
+}
+
+const dayFormat = new Intl.DateTimeFormat("es-AR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const timeFormat = new Intl.DateTimeFormat("es-AR", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** The bill as a salon ticket: base price, adjustments and the total. */
+function AppointmentReceipt({ appointment }: { appointment: Appointment }) {
+  return (
+    <section
+      aria-label="Cuenta del turno"
+      className="border-base-300 bg-base-200/50 relative rounded-xl border"
+    >
+      <h3 className="text-primary-ink flex items-center gap-1.5 px-4 pt-3 text-[11px] font-semibold">
+        <ReceiptTextIcon aria-hidden="true" className="size-3.5" />
+        Cuenta
+      </h3>
+      <dl className="flex flex-col gap-1.5 px-4 pt-2 pb-3 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt>Precio bruto</dt>
+          <dd className="tabular-nums">{money(appointment.grossPrice)}</dd>
+        </div>
+        {appointment.discounts.map((item) => (
+          <div key={`d-${item.id}`} className="flex justify-between gap-3">
+            <dt className="text-base-content/75 min-w-0">
+              Descuento: {item.concept}
+            </dt>
+            <dd className="text-success shrink-0 font-semibold tabular-nums">
+              −{money(item.amount)}
+            </dd>
+          </div>
+        ))}
+        {appointment.surcharges.map((item) => (
+          <div key={`s-${item.id}`} className="flex justify-between gap-3">
+            <dt className="text-base-content/75 min-w-0">
+              Recargo: {item.concept}
+            </dt>
+            <dd className="text-primary-ink shrink-0 font-semibold tabular-nums">
+              +{money(item.amount)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {/* Ticket perforation: notches on both edges of a dashed tear line. */}
+      <div aria-hidden="true" className="relative">
+        <span className="bg-base-100 border-base-300 absolute -top-2 -left-2 size-4 rounded-full border" />
+        <span className="bg-base-100 border-base-300 absolute -top-2 -right-2 size-4 rounded-full border" />
+        <div className="border-base-300 mx-4 border-t border-dashed" />
+      </div>
+      <div className="flex items-end justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-primary-ink text-[11px] font-semibold">Total</p>
+          <p className="text-base-content/70 flex items-center gap-1 text-xs">
+            <WalletIcon aria-hidden="true" className="size-3.5" />
+            {appointment.paymentMethod
+              ? paymentLabels[appointment.paymentMethod]
+              : "Pago sin registrar"}
+          </p>
+        </div>
+        <p className="text-2xl font-bold tracking-tight tabular-nums">
+          {money(appointment.netPrice)}
+        </p>
+      </div>
+    </section>
   );
 }
 export function AppointmentActionModal({

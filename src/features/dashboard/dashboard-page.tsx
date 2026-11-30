@@ -13,9 +13,13 @@ import { es } from "date-fns/locale";
 import {
   ArrowRightIcon,
   BellIcon,
+  CalendarClockIcon,
+  CalendarDaysIcon,
   ClockIcon,
+  EyeIcon,
   LayoutDashboardIcon,
   PawPrintIcon,
+  RefreshCwIcon,
   ScissorsIcon,
   ShoppingBagIcon,
   WalletIcon,
@@ -29,12 +33,14 @@ import {
   AppearItem,
   AppearList,
 } from "@/components/appear";
+import { DetailChip, DetailServices, DetailTitle } from "@/components/detail";
 import { ErrorState } from "@/components/error";
 import { GeneralHeader } from "@/components/header";
 import { NavigationLink as Link } from "@/components/layout/route-navigation";
+import { Modal } from "@/components/modal";
 import { CreateAppointmentModal } from "@/components/modals/appointments";
 import { MonthlyDatePicker } from "@/components/date";
-import { CardsSkeleton, ChartSkeleton } from "@/components/skeletons";
+import { ChartSkeleton, ListSkeleton } from "@/components/skeletons";
 import { calendarDay } from "@/features/appointments/calendar";
 import { getAppointments } from "@/features/appointments/requests";
 import type { AppointmentSummary } from "@/features/appointments/schemas";
@@ -115,14 +121,143 @@ function MetricCard({
   );
 }
 
-function UpcomingAppointmentCard({
+const stateLabels: Record<AppointmentSummary["state"], string> = {
+  SCHEDULED: "Agendado",
+  COMPLETED: "Completado",
+};
+
+function relativeDay(start: Date, now: Date) {
+  if (isSameDay(start, now)) return "Hoy";
+  if (isSameDay(start, addDays(now, 1))) return "Mañana";
+  return capitalize(format(start, "EEEE", { locale: es }));
+}
+
+function StateBadge({ state }: { state: AppointmentSummary["state"] }) {
+  return (
+    <span className="bg-info/15 text-info-ink shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+      {stateLabels[state]}
+    </span>
+  );
+}
+
+function MaintenanceMark() {
+  return (
+    <span className="bg-accent text-accent-content flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+      <RefreshCwIcon aria-hidden="true" className="size-2.5" />
+      Mantenimiento
+    </span>
+  );
+}
+
+/** Quick look at one upcoming appointment; the full card opens in a modal. */
+function UpcomingAppointmentRow({
+  appointment,
+  now,
+  onDetails,
+}: {
+  appointment: AppointmentSummary;
+  now: Date;
+  onDetails: () => void;
+}) {
+  const start = new Date(appointment.datetime);
+  const isToday = isSameDay(start, now);
+  return (
+    <AppearArticle className="border-base-300 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-b py-3 last:border-b-0 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
+      {/* Calendar sheet with the rings of the WoofDesk logo */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "relative flex w-11 shrink-0 flex-col items-center rounded-lg pt-2 pb-1",
+          isToday
+            ? "bg-primary text-primary-content"
+            : "bg-neutral text-neutral-content",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute -top-0.5 left-2.5 h-2.5 w-1 rounded-full",
+            isToday ? "bg-neutral" : "bg-primary",
+          )}
+        />
+        <span
+          className={cn(
+            "absolute -top-0.5 right-2.5 h-2.5 w-1 rounded-full",
+            isToday ? "bg-neutral" : "bg-primary",
+          )}
+        />
+        <span className="text-lg leading-none font-bold tabular-nums">
+          {format(start, "d")}
+        </span>
+        <span
+          className={cn(
+            "text-[11px] font-semibold capitalize",
+            isToday ? "text-neutral" : "text-secondary",
+          )}
+        >
+          {format(start, "MMM", { locale: es }).replace(".", "")}
+        </span>
+      </div>
+
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span className="flex items-center gap-1 font-bold tabular-nums">
+            <ClockIcon
+              aria-hidden="true"
+              className="text-primary-ink size-3.5"
+            />
+            {format(start, "HH:mm")}
+          </span>
+          <span className="text-base-content/70 text-xs whitespace-nowrap">
+            {relativeDay(start, now)}
+          </span>
+          <StateBadge state={appointment.state} />
+        </p>
+        <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <PawPrintIcon
+            aria-hidden="true"
+            className="text-primary size-3.5 shrink-0"
+          />
+          <span className="min-w-0 font-semibold break-words">
+            {appointment.petName}
+          </span>
+          {appointment.maintenance ? <MaintenanceMark /> : null}
+        </p>
+      </div>
+
+      <div className="col-span-full flex items-center justify-end gap-1.5 @md:col-span-1">
+        {/* No reminder endpoint exists yet, so the action stays disabled. */}
+        <button
+          type="button"
+          aria-disabled="true"
+          aria-label={`Enviar recordatorio a ${appointment.clientName} (próximamente)`}
+          title="Enviar recordatorio · Próximamente"
+          className="border-base-300 text-base-content/45 rounded-field flex size-9 cursor-not-allowed items-center justify-center border"
+        >
+          <BellIcon aria-hidden="true" className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onDetails}
+          className="bg-neutral text-neutral-content hover:bg-neutral/85 rounded-field flex h-9 items-center gap-1.5 px-3 text-xs font-semibold transition-colors"
+        >
+          <EyeIcon aria-hidden="true" className="text-primary size-4" />
+          <span className="sr-only"> del turno de {appointment.petName}</span>
+        </button>
+      </div>
+    </AppearArticle>
+  );
+}
+
+function UpcomingAppointmentModal({
   appointment,
   breed,
   now,
+  onClose,
 }: {
   appointment: AppointmentSummary;
   breed?: string | null;
   now: Date;
+  onClose: () => void;
 }) {
   const start = new Date(appointment.datetime);
   const end = addMinutes(
@@ -130,86 +265,26 @@ function UpcomingAppointmentCard({
     dashboardExampleData.appointmentDurationMinutes,
   );
   const isToday = isSameDay(start, now);
-  const isTomorrow = isSameDay(start, addDays(now, 1));
   const shortDay = format(start, "EEE d MMM", { locale: es });
   const dayLabel = isToday
     ? `Hoy, ${shortDay}`
-    : isTomorrow
+    : isSameDay(start, addDays(now, 1))
       ? `Mañana, ${shortDay}`
       : capitalize(shortDay);
 
   return (
-    <AppearArticle className="bg-base-100 border-base-300 rounded-box flex flex-col gap-4 border p-4.5">
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={cn(
-            "rounded-full px-2.5 py-1 text-xs font-semibold",
-            isToday
-              ? "bg-primary/20 text-primary-ink"
-              : "bg-secondary/25 text-base-content",
-          )}
-        >
-          {dayLabel}
-        </span>
-        <span className="bg-info/15 text-info-ink rounded-full px-2 py-0.5 text-[11px] font-semibold">
-          Agendado
-        </span>
-      </div>
-
-      <div className="bg-base-200 rounded-field flex items-center justify-between gap-2.5 px-3 py-2.5">
-        <div>
-          <p className="text-base-content/70 text-xs">Entrada</p>
-          <p className="mt-0.5 text-xl font-semibold tabular-nums">
-            {format(start, "HH:mm")}
-          </p>
-        </div>
-        <ArrowRightIcon
-          aria-hidden="true"
-          className="text-base-content/50 size-4 shrink-0"
-        />
-        <div className="text-right">
-          <p className="text-base-content/70 text-xs">Salida</p>
-          <p className="mt-0.5 text-xl font-semibold tabular-nums">
-            {format(end, "HH:mm")}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <span className="bg-secondary/25 text-base-content/70 flex size-10 shrink-0 items-center justify-center rounded-full">
-          <PawPrintIcon aria-hidden="true" className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-base font-bold">{appointment.petName}</p>
-          <p className="text-base-content/70 mt-0.5 truncate text-xs">
-            {breed ? `${breed}, de ` : ""}
-            {appointment.clientName}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <p className="text-base-content/70 text-xs">Servicios</p>
-        <ul className="flex flex-wrap gap-1.5">
-          {appointment.services.map((service) => (
-            <li
-              key={service}
-              className="border-base-300 rounded-full border bg-white px-2.5 py-1 text-xs"
-            >
-              {service}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="border-base-300 mt-auto flex flex-col gap-3 border-t pt-3.5">
-        <div className="flex items-baseline justify-between">
-          <span className="text-base-content/70 text-xs">Precio</span>
-          <span className="text-xl font-bold tabular-nums">
-            {wholeMoney(appointment.netPrice)}
-          </span>
-        </div>
-        {/* No reminder endpoint exists yet, so the action stays disabled. */}
+    <Modal
+      isOpen
+      onClose={onClose}
+      className="max-w-md"
+      title={
+        <DetailTitle Icon={ScissorsIcon}>
+          Turno de {appointment.petName}
+        </DetailTitle>
+      }
+      description={`Detalle del turno de ${appointment.petName}, ${dayLabel}`}
+      footer={
+        // No reminder endpoint exists yet, so the action stays disabled.
         <button
           type="button"
           disabled
@@ -221,8 +296,69 @@ function UpcomingAppointmentCard({
             Próximamente
           </span>
         </button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <DetailChip Icon={CalendarDaysIcon}>
+            <span className={cn(isToday && "text-primary-ink font-semibold")}>
+              {dayLabel}
+            </span>
+          </DetailChip>
+          <DetailChip Icon={CalendarClockIcon} tone="warning">
+            {stateLabels[appointment.state]}
+          </DetailChip>
+          {appointment.maintenance ? (
+            <DetailChip Icon={RefreshCwIcon} tone="accent">
+              Mantenimiento
+            </DetailChip>
+          ) : null}
+        </div>
+
+        <div className="bg-base-200 rounded-field flex items-center justify-between gap-2.5 px-3 py-2.5">
+          <div>
+            <p className="text-base-content/70 text-xs">Entrada</p>
+            <p className="mt-0.5 text-xl font-semibold tabular-nums">
+              {format(start, "HH:mm")}
+            </p>
+          </div>
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="text-base-content/50 size-4 shrink-0"
+          />
+          <div className="text-right">
+            <p className="text-base-content/70 text-xs">Salida</p>
+            <p className="mt-0.5 text-xl font-semibold tabular-nums">
+              {format(end, "HH:mm")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="bg-secondary/25 text-base-content/70 flex size-10 shrink-0 items-center justify-center rounded-full">
+            <PawPrintIcon aria-hidden="true" className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-base font-bold">
+              {appointment.petName}
+            </p>
+            <p className="text-base-content/70 mt-0.5 truncate text-xs">
+              {breed ? `${breed}, de ` : ""}
+              {appointment.clientName}
+            </p>
+          </div>
+        </div>
+
+        <DetailServices services={appointment.services} />
+
+        <div className="border-base-300 flex items-baseline justify-between border-t pt-3.5">
+          <span className="text-base-content/70 text-xs">Precio</span>
+          <span className="text-xl font-bold tabular-nums">
+            {wholeMoney(appointment.netPrice)}
+          </span>
+        </div>
       </div>
-    </AppearArticle>
+    </Modal>
   );
 }
 
@@ -238,6 +374,7 @@ export function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(today);
   const month = selectedDate.slice(0, 7);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [detailId, setDetailId] = useState<number>();
 
   const monthStart = new Date(month + "-01T12:00:00");
   const monthEnd = endOfMonth(monthStart);
@@ -292,6 +429,7 @@ export function DashboardPage() {
         new Date(left.datetime).getTime() - new Date(right.datetime).getTime(),
     )
     .slice(0, UPCOMING_LIMIT);
+  const detailIndex = upcoming.findIndex((item) => item.id === detailId);
   // Breed is not part of the appointment summary; reuse the pet detail query.
   const petQueries = useQueries({
     queries: upcoming.map((item) => ({
@@ -436,7 +574,7 @@ export function DashboardPage() {
 
       <section
         aria-labelledby="upcoming-title"
-        className="flex flex-col gap-3.5"
+        className="bg-base-100 border-base-300 rounded-box flex flex-col gap-3.5 border p-4.5 xl:max-w-1/2"
       >
         <AppearItem className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2.5">
@@ -455,10 +593,7 @@ export function DashboardPage() {
           </Link>
         </AppearItem>
         {upcomingQuery.isPending ? (
-          <CardsSkeleton
-            count={UPCOMING_LIMIT}
-            className="sm:grid-cols-2 xl:grid-cols-4"
-          />
+          <ListSkeleton count={UPCOMING_LIMIT} />
         ) : upcomingQuery.isError ? (
           <ErrorState
             error={upcomingQuery.error}
@@ -467,13 +602,14 @@ export function DashboardPage() {
             }}
           />
         ) : upcoming.length ? (
-          <AppearList className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {upcoming.map((item, index) => (
-              <UpcomingAppointmentCard
+          // The container query lets rows fit the half-width column.
+          <AppearList className="@container flex w-full flex-col">
+            {upcoming.map((item) => (
+              <UpcomingAppointmentRow
                 key={item.id}
                 appointment={item}
-                breed={petQueries[index]?.data?.breedName}
                 now={now}
+                onDetails={() => setDetailId(item.id)}
               />
             ))}
           </AppearList>
@@ -500,6 +636,14 @@ export function DashboardPage() {
         ) : null}
       </AppearItem>
 
+      {detailIndex >= 0 ? (
+        <UpcomingAppointmentModal
+          appointment={upcoming[detailIndex]}
+          breed={petQueries[detailIndex]?.data?.breedName}
+          now={now}
+          onClose={() => setDetailId(undefined)}
+        />
+      ) : null}
       {isCreateModalOpen ? (
         <CreateAppointmentModal
           isOpen

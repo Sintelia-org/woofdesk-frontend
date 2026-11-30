@@ -2,6 +2,7 @@ import { SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppearGroup } from "@/components/appear";
 import { GeneralHeader } from "@/components/header";
+import { SettingsContent } from "./settings-content";
 import { SettingsTabs } from "./settings-tabs";
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
@@ -13,7 +14,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         subtitle="Tu equipo, quién entra al sistema y qué puede hacer cada uno."
       />
       <SettingsTabs />
-      <div className="min-h-0 min-w-0 flex-1">{children}</div>
+      <SettingsContent>{children}</SettingsContent>
     </AppearGroup>
   );
 }

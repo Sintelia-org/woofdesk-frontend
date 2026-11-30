@@ -51,6 +51,22 @@ export function useActivePathname() {
     ? navigation.targetPathname
     : pathname;
 }
+export function useNavigationPending() {
+  return use(NavigationContext)?.pending ?? false;
+}
+
+// Views whose layout keeps its own chrome (header and tabs) on screen while
+// moving between its sub-routes, and shows the pending state in its content.
+const sectionLayouts = new Set(["configuracion"]);
+/** True when both paths are sub-routes of the same section layout. */
+export function isSectionNavigation(from: string, to: string) {
+  // Authenticated paths are /{org}/{view}/...
+  const [, fromOrg, fromView = ""] = from.split("/");
+  const [, toOrg, toView] = to.split("/");
+  return (
+    sectionLayouts.has(fromView) && fromOrg === toOrg && fromView === toView
+  );
+}
 export function NavigationLink({
   href,
   onClick,
@@ -100,6 +116,10 @@ export function NavigationLink({
 export function NavigationViewport({ children }: { children: ReactNode }) {
   const navigation = use(NavigationContext);
   const pathname = usePathname();
+  const targetPathname = navigation?.targetPathname ?? pathname;
+  // A section layout covers its own content and keeps its tabs visible.
+  const covered =
+    navigation?.pending && !isSectionNavigation(pathname, targetPathname);
   return (
     <MotionConfig reducedMotion="user">
       <div
@@ -108,16 +128,16 @@ export function NavigationViewport({ children }: { children: ReactNode }) {
       >
         <div
           className="h-full min-h-0"
-          inert={navigation?.pending || undefined}
-          style={navigation?.pending ? { visibility: "hidden" } : undefined}
+          inert={covered || undefined}
+          style={covered ? { visibility: "hidden" } : undefined}
         >
           {children}
         </div>
-        {navigation?.pending ? (
+        {covered ? (
           // Same skeleton as the route's loading.tsx, so the hand-off from
           // the pending transition to the loading boundary is not visible.
           <div className="absolute inset-0 z-30 bg-[#F9F9F9]">
-            <RouteSkeleton pathname={navigation.targetPathname ?? pathname} />
+            <RouteSkeleton pathname={targetPathname} />
           </div>
         ) : null}
       </div>

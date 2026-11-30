@@ -21,8 +21,8 @@ El backend no tiene endpoints de ventas, caja, reportes, horas trabajadas ni rec
 | Gráfico diario (ganancia, completados, programados) | Real |
 | Ganancia por ventas y cantidad de ventas | **Ejemplo fijo** (`example-data.ts`) |
 | Horas trabajadas | **Ejemplo fijo** |
-| Hora de salida de los próximos turnos | **Ejemplo fijo**: inicio + 90 minutos |
-| Botón "Enviar recordatorio" | Deshabilitado ("Próximamente") |
+| Hora de salida de los próximos turnos (en "Ver detalles") | **Ejemplo fijo**: inicio + 90 minutos |
+| Botón "Enviar recordatorio" (campana de cada fila y botón del detalle) | Deshabilitado ("Próximamente") |
 
 ## Fecha elegida
 
@@ -33,7 +33,10 @@ El backend no tiene endpoints de ventas, caja, reportes, horas trabajadas ni rec
 ## Próximos turnos
 
 - Solo `SCHEDULED`, desde ayer hasta 30 días adelante, filtrados a los que empiezan ahora o después. Se muestran los 4 primeros.
+- Cada turno es una fila de vista rápida: fecha y hora, mascota, estado, marca de mantenimiento, campana de recordatorio y "Ver detalles".
+- "Ver detalles" abre un modal con día, entrada y salida, mascota con raza y dueño, servicios y precio. Usa los datos ya cargados; no hace otro pedido del turno.
 - La raza no viene en el resumen del turno: se busca con `GET /api/pets/{id}`, con la misma clave que usa el detalle de mascota.
+- No hay estado "confirmado": un turno solo puede estar agendado o completado (ver `docs/dominios/turnos/estados-y-acciones.md`).
 
 ## Problemas conocidos
 

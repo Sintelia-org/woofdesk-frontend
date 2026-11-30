@@ -116,7 +116,8 @@ export function PetsPage() {
           />
         </div>
       ),
-      width: "110px",
+      // Three 32px buttons plus gaps and the cell's 14px side padding.
+      width: "140px",
     },
   ];
 

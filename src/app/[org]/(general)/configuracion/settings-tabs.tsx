@@ -6,9 +6,13 @@ import {
   UserRoundCogIcon,
   UserRoundIcon,
 } from "lucide-react";
-import { useParams, usePathname } from "next/navigation";
+import { useParams } from "next/navigation";
 import { AppearItem } from "@/components/appear";
-import { NavigationLink as Link } from "@/components/layout/route-navigation";
+import {
+  NavigationLink as Link,
+  useActivePathname,
+  useNavigationPending,
+} from "@/components/layout/route-navigation";
 import { useSession } from "@/features/session/session.client";
 import { cn } from "@/lib/cn";
 
@@ -42,10 +46,12 @@ const settingsTabs = [
 ];
 
 // Each tab is a route, so sections are linkable and the back button works.
-// The active tab drops a notch toward the content it controls.
+// The active tab drops a notch toward the content it controls. While a tab
+// loads it is already marked active, and the others wait until it finishes.
 export function SettingsTabs() {
   const session = useSession();
-  const pathname = usePathname();
+  const pathname = useActivePathname();
+  const pending = useNavigationPending();
   const { org } = useParams<{ org: string }>();
   const isAdmin = session.data?.role === "ADMIN";
   return (
@@ -61,6 +67,7 @@ export function SettingsTabs() {
               const href = `/${org}/configuracion/${tab.segment}`;
               const active =
                 pathname === href || pathname.startsWith(href + "/");
+              const locked = pending && !active;
               const Icon = tab.icon;
               return (
                 <li
@@ -70,11 +77,18 @@ export function SettingsTabs() {
                   <Link
                     href={href}
                     aria-current={active ? "page" : undefined}
+                    aria-disabled={locked || undefined}
+                    tabIndex={locked ? -1 : undefined}
+                    onClick={(event) => {
+                      if (locked) event.preventDefault();
+                    }}
                     className={cn(
                       "rounded-box relative flex h-full items-center gap-3 border py-2.5 pr-3 pl-2.5 transition-colors",
                       active
                         ? "bg-neutral border-neutral text-neutral-content after:bg-neutral after:absolute after:-bottom-1.5 after:left-6 after:size-3 after:rotate-45 after:rounded-xs"
                         : "bg-base-100 border-base-300 hover:border-secondary hover:bg-secondary/10",
+                      locked &&
+                        "hover:border-base-300 hover:bg-base-100 cursor-wait opacity-60",
                     )}
                   >
                     <span

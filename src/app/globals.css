@@ -71,6 +71,17 @@
   --animate-paw-step: paw-step 1.6s ease-in-out infinite;
   --animate-bubble-rise: bubble-rise 2.4s ease-in infinite;
   --animate-loading-tip: loading-tip 7.5s ease-in-out infinite;
+  /* Login salon: fills the active step's pill while that scene plays. */
+  --animate-step-progress: step-progress var(--step-duration, 6.5s) linear
+    forwards;
+  @keyframes step-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
 
   @keyframes dog-bob {
     0%,

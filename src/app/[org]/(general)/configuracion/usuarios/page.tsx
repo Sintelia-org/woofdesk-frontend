@@ -102,7 +102,7 @@ export default function UsersPage() {
       key: "actions",
       sortable: false,
       render: (item) => (
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-1">
           <button
             type="button"
             disabled={!canWrite}
@@ -124,7 +124,8 @@ export default function UsersPage() {
           />
         </div>
       ),
-      width: "110px",
+      // Three 32px buttons plus gaps and the cell's 14px side padding.
+      width: "140px",
     },
   ];
   if (session.data && !canWrite)

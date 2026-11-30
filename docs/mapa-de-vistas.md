@@ -31,7 +31,7 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 | Nombre en la UI | Ruta | Archivos clave | Endpoints |
 | --- | --- | --- | --- |
 | (entrada) | `/` | `src/app/page.tsx` | `GET /api/auth/me`; decide entre dashboard y login |
-| Login / "Hola de nuevo." | `/login` | `src/app/(auth)/login/page.tsx`, perro animado en `login-dog.tsx` y fondo ilustrado en `login-backdrop.tsx`, `RecoveryPasswordModal` en `src/components/modals/auth.tsx` | `POST /api/auth/login`, `POST /api/auth/forgot-password` |
+| Login / "Hola de nuevo." | `/login` | `src/app/(auth)/login/page.tsx`, escena 3D interactiva con tramado (juego, baño, secado y espejo): línea de tiempo en `dither-salon.tsx` y motor three.js, cargado aparte, en `salon-3d.ts`, `RecoveryPasswordModal` en `src/components/modals/auth.tsx` | `POST /api/auth/login`, `POST /api/auth/forgot-password` |
 | Elegí una contraseña nueva | `/reset-password` | `src/app/(auth)/reset-password/page.tsx` | `POST /api/auth/reset-password` con `?token` del mail |
 | Resumen | `/[org]/dashboard` | `src/features/dashboard/dashboard-page.tsx`, `daily-income-chart.tsx` | `GET /api/appointments` (mes y próximos), `GET /api/pets/{id}` |
 | Agenda | `/[org]/agenda` | `src/features/appointments/appointments-page.tsx` con `view="agenda"` | Igual que Turnos |
@@ -41,7 +41,7 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 | Servicios | `/[org]/servicios` | `src/app/[org]/(general)/servicios/page.tsx`, `src/components/modals/services.tsx` | `GET/POST/PUT /api/services` |
 | Razas | `/[org]/razas` | `src/app/[org]/(general)/razas/page.tsx` | `GET /api/breeds` (solo lectura) |
 | Centro de ayuda | `/[org]/ayuda` | `src/app/[org]/(general)/ayuda/page.tsx` (temas fijos) | — |
-| Configuración | `/[org]/configuracion` | `configuracion/layout.tsx` (encabezado y pestañas), `configuracion/page.tsx` | Redirección: ADMIN → Personal; el resto → Mi cuenta |
+| Configuración | `/[org]/configuracion` | `configuracion/layout.tsx` (encabezado y pestañas; al cambiar de pestaña solo el contenido muestra la carga, con `settings-content.tsx`), `configuracion/page.tsx` | Redirección: ADMIN → Personal; el resto → Mi cuenta |
 | Configuración › Personal | `/[org]/configuracion/personal` | `configuracion/personal/page.tsx`, `src/components/modals/employees.tsx` | `/api/employees` (CRUD, activar), `GET /api/roles`, `GET /api/users` |
 | Configuración › Usuarios | `/[org]/configuracion/usuarios` | `configuracion/usuarios/page.tsx`, `src/components/modals/users.tsx` | `/api/users` (CRUD, activar, `POST /{id}/password`), `GET /api/roles` |
 | Configuración › Roles | `/[org]/configuracion/roles` | `configuracion/roles/page.tsx` (matriz de permisos fija) | `GET /api/roles` |
