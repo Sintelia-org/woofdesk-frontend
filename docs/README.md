@@ -11,6 +11,7 @@ Lo que el código no muestra solo: reglas de negocio, trampas, decisiones tomada
 | Completar, reabrir, eliminar, editar o arrastrar turnos | [dominios/turnos/estados-y-acciones.md](dominios/turnos/estados-y-acciones.md) |
 | Trabajar con fechas, zonas horarias, la Agenda o el calendario | [dominios/turnos/fechas-y-calendario.md](dominios/turnos/fechas-y-calendario.md) |
 | Cambiar el login, la sesión, la navegación o los permisos | [dominios/acceso/sesion-y-permisos.md](dominios/acceso/sesion-y-permisos.md) |
+| Tocar el registro o la configuración inicial (onboarding) | [dominios/onboarding.md](dominios/onboarding.md) |
 | Tocar clientes, mascotas, teléfonos o razas | [dominios/clientes-y-mascotas.md](dominios/clientes-y-mascotas.md) |
 | Tocar personal o usuarios | [dominios/equipo.md](dominios/equipo.md) |
 | Cambiar métricas o datos del Resumen | [dominios/resumen.md](dominios/resumen.md) |

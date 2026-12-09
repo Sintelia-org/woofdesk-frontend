@@ -4,7 +4,8 @@ fuentes:
   - src/features/dashboard/daily-income-chart.tsx
   - src/features/dashboard/example-data.ts
   - src/components/date.tsx
-verificado: 2026-11-24
+  - src/features/session/session.common.ts
+verificado: 2026-12-01
 ---
 
 # Resumen (dashboard)
@@ -29,6 +30,11 @@ El backend no tiene endpoints de ventas, caja, reportes, horas trabajadas ni rec
 - El selector es un día, no un mes. El mes de ese día define todos los totales y el gráfico.
 - El día elegido queda marcado en el gráfico. Tocar una barra cambia la fecha del selector. El gráfico es controlado (`selectedIndex` y `onSelect`).
 - Arranca en el día de hoy.
+
+## Aviso del onboarding
+
+- Para el ADMIN con pasos opcionales pendientes, arriba de los totales aparece "Te faltan N pasos…" con los pasos (los hechos, tachados) y "Seguir configurando", que lleva a `/[org]/onboarding`.
+- Sale de `onboarding` en `/me`; no pide nada extra. Ver `docs/dominios/onboarding.md`.
 
 ## Próximos turnos
 

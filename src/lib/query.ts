@@ -1,6 +1,19 @@
 import axios from "axios";
 import { ZodError } from "zod";
 import type { ApiErrorBody } from "./types";
+/**
+ * The request never got an answer: the API is down or still starting, the
+ * network dropped, it timed out, or CORS blocked the response (the browser
+ * hides the status in that case).
+ */
+export function isNetworkError(error: unknown) {
+  return (
+    axios.isAxiosError(error) &&
+    (!error.response ||
+      error.code === "ERR_NETWORK" ||
+      error.code === "ECONNABORTED")
+  );
+}
 export function getErrorMessage(error: unknown, fallback = "Ocurrió un error") {
   if (!error) return fallback;
   if (error instanceof ZodError)

@@ -46,6 +46,7 @@ import { getAppointments } from "@/features/appointments/requests";
 import type { AppointmentSummary } from "@/features/appointments/schemas";
 import { getPet } from "@/features/pets/requests";
 import { useSession } from "@/features/session/session.client";
+import type { OnboardingStatus } from "@/features/session/session.common";
 import { localDate } from "@/features/shared/format";
 import { cn } from "@/lib/cn";
 import type { ServerError } from "@/lib/types";
@@ -146,6 +147,59 @@ function MaintenanceMark() {
       <RefreshCwIcon aria-hidden="true" className="size-2.5" />
       Mantenimiento
     </span>
+  );
+}
+
+/** The admin's pending setup steps, with a way back to the onboarding. */
+function OnboardingReminder({
+  orgId,
+  steps,
+}: {
+  orgId: number;
+  steps: OnboardingStatus["steps"];
+}) {
+  const pending = steps.filter((step) => !step.done);
+  if (!pending.length) return null;
+  return (
+    <AppearItem className="bg-neutral text-neutral-content rounded-box flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3.5">
+        <span
+          aria-hidden="true"
+          className="bg-primary text-neutral flex size-10 shrink-0 items-center justify-center rounded-xl"
+        >
+          <PawPrintIcon className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-semibold">
+            {pending.length === 1
+              ? "Te falta un paso para dejar lista tu peluquería"
+              : `Te faltan ${pending.length} pasos para dejar lista tu peluquería`}
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {steps.map((step) => (
+              <li
+                key={step.key}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-xs",
+                  step.done
+                    ? "bg-neutral-content/10 text-neutral-content/60 line-through"
+                    : "bg-neutral-content/15 font-semibold",
+                )}
+              >
+                {step.name}
+                {step.done ? <span className="sr-only"> (hecho)</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <Link
+        href={`/${orgId}/onboarding`}
+        className="bg-primary text-neutral hover:bg-primary/90 flex min-h-11 shrink-0 items-center justify-center rounded-md px-5 text-sm font-bold transition-colors"
+      >
+        Seguir configurando
+      </Link>
+    </AppearItem>
   );
 }
 
@@ -505,6 +559,13 @@ export function DashboardPage() {
             : undefined
         }
       />
+
+      {session.data?.onboarding ? (
+        <OnboardingReminder
+          orgId={session.data.orgId}
+          steps={session.data.onboarding.steps}
+        />
+      ) : null}
 
       <section
         aria-label="Totales del mes"
