@@ -2,7 +2,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ContactRoundIcon,
-  InfoIcon,
   PawPrintIcon,
   PencilIcon,
   SearchIcon,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { InfoNote } from "@/components/banner";
 import { DebouncedInput } from "@/components/forms";
 import { ClientModal } from "@/components/modals/clients";
 import { EmployeeModal } from "@/components/modals/employees";
@@ -341,13 +341,10 @@ export function TeamStep({
           })}
         </ListShell>
 
-        <div className="bg-secondary/20 border-secondary/40 flex w-full items-center gap-3 rounded-md border p-2">
-          <InfoIcon className="text-base-content/70 size-5 min-w-5" />
-          <p className="text-base-content/70 w-full text-sm text-balance">
-            Cada persona nueva entra con la contraseña inicial que le des, y
-            después la cambia desde Mi cuenta.
-          </p>
-        </div>
+        <InfoNote>
+          Cada persona nueva entra con la contraseña inicial que le des, y
+          después la cambia desde Mi cuenta.
+        </InfoNote>
       </section>
 
       <div className="bg-secondary/60 h-px w-full" />

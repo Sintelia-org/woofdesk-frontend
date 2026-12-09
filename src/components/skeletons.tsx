@@ -92,9 +92,9 @@ export function HeaderSkeleton({
 export function ToolbarSkeleton({ filters = 0 }: { filters?: number }) {
   return (
     <div className="border-base-300 bg-base-100 rounded-box flex shrink-0 flex-wrap items-center gap-3 border p-3">
-      <Bone className="h-10 w-full sm:max-w-sm" />
+      <Bone className="h-9 w-full sm:max-w-sm" />
       {Array.from({ length: filters }, (_, index) => (
-        <Bone key={index} className="h-8 w-40" />
+        <Bone key={index} className="h-9 w-40" />
       ))}
     </div>
   );

@@ -2,6 +2,8 @@
 import { AppearItem } from "@/components/appear";
 import { SelectInput } from "@/components/select-input";
 import {
+  CircleCheckBigIcon,
+  CircleXIcon,
   EyeIcon,
   PencilIcon,
   PowerIcon,
@@ -24,7 +26,7 @@ export function SearchToolbar({
 }) {
   return (
     <AppearItem className="search-toolbar border-base-300 bg-base-100 rounded-box flex shrink-0 flex-wrap items-center gap-3 border p-3">
-      <label className="input flex h-10 w-full items-center gap-2 sm:max-w-sm">
+      <label className="input flex h-9 w-full items-center gap-2 sm:max-w-sm">
         <SearchIcon
           aria-hidden="true"
           className="text-base-content/45 size-4"
@@ -81,7 +83,7 @@ export function ActiveFilter({
         aria-label="Filtrar por estado"
         searchable={false}
         size="sm"
-        className="h-10 w-36 text-sm"
+        className="h-9 w-36 text-sm"
         value={value}
         onValueChange={onChange}
         options={activeFilterOptions}
@@ -89,16 +91,17 @@ export function ActiveFilter({
     </div>
   );
 }
+/** Active/inactive state of a record: icon and label, as in every table. */
 export function StatusBadge({ active }: { active: boolean }) {
-  return (
-    <span
-      className={
-        active
-          ? "badge badge-sm border-success/20 bg-success/10 text-success"
-          : "badge badge-sm border-neutral/15 bg-neutral/5 text-neutral/55"
-      }
-    >
-      {active ? "Activo" : "Inactivo"}
+  return active ? (
+    <span className="text-success flex items-center gap-1.5">
+      <CircleCheckBigIcon aria-hidden="true" className="size-4 min-w-4" />
+      Activo
+    </span>
+  ) : (
+    <span className="text-error flex items-center gap-1.5">
+      <CircleXIcon aria-hidden="true" className="size-4 min-w-4" />
+      Inactivo
     </span>
   );
 }

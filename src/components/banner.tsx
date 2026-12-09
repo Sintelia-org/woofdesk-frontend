@@ -90,3 +90,29 @@ export function Banner({
     </aside>
   );
 }
+
+/** An inline note with the info icon, for context inside a form or a step. */
+export function InfoNote({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "bg-secondary/20 border-secondary/40 flex w-full items-center gap-3 rounded-md border p-2",
+        className,
+      )}
+    >
+      <InfoIcon
+        aria-hidden="true"
+        className="text-base-content/70 size-5 min-w-5"
+      />
+      <p className="text-base-content/70 w-full text-sm text-balance">
+        {children}
+      </p>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 import { AppearGroup, AppearItem } from "@/components/appear";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { KeyRoundIcon, CircleCheckBigIcon, CircleXIcon } from "lucide-react";
+import { KeyRoundIcon } from "lucide-react";
 import { PersonName, SectionHeader } from "@/components/header";
 import {
   SearchToolbar,
@@ -83,18 +83,7 @@ export default function UsersPage() {
     {
       label: "Estado",
       key: "active",
-      render: (item) =>
-        item.active ? (
-          <div className="text-success flex items-center gap-1.5">
-            <CircleCheckBigIcon className="size-4 min-w-4" />
-            Activo
-          </div>
-        ) : (
-          <div className="text-error flex items-center gap-1.5">
-            <CircleXIcon className="size-4 min-w-4" />
-            Inactivo
-          </div>
-        ),
+      render: (item) => <StatusBadge active={item.active} />,
       width: "100px",
     },
     {

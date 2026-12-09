@@ -5,7 +5,6 @@ import {
   CalendarPlusIcon,
   CheckIcon,
   ClockIcon,
-  InfoIcon,
   PawPrintIcon,
   PlusIcon,
   ScissorsIcon,
@@ -15,6 +14,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { InfoNote } from "@/components/banner";
 import { HangingSign } from "@/components/hanging-sign";
 import { CreateAppointmentModal } from "@/components/modals/appointments";
 import { ServiceModal } from "@/components/modals/services";
@@ -117,13 +117,10 @@ export function OrganizationStep({
             className="h-12 bg-white"
           />
         </Field>
-        <div className="bg-secondary/20 border-secondary/40 flex w-full items-center gap-3 rounded-md border p-2">
-          <InfoIcon className="text-base-content/70 size-5 min-w-5" />
-          <p className="text-base-content/70 w-full text-sm text-balance">
-            Los turnos se agendan y se agrupan por día en este horario, sin
-            importar desde dónde entre cada persona.
-          </p>
-        </div>
+        <InfoNote>
+          Los turnos se agendan y se agrupan por día en este horario, sin
+          importar desde dónde entre cada persona.
+        </InfoNote>
       </form>
     </div>
   );

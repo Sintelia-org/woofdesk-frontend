@@ -31,6 +31,7 @@ export function DetailTitle({
 const chipTones = {
   default: "bg-base-200 [&>svg]:text-primary-ink",
   success: "bg-success/15 text-success font-semibold",
+  error: "bg-error/10 text-error font-semibold",
   warning: "bg-warning/15 [&>svg]:text-warning font-semibold",
   accent: "bg-accent text-accent-content font-semibold",
   muted: "bg-neutral/10 text-base-content/60 font-semibold",

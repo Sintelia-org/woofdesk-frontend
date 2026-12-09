@@ -323,7 +323,7 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
             <label className="text-base-content/70 flex items-center gap-2 text-xs">
               Desde
               <MonthlyDatePicker
-                className="h-8 w-52 bg-white text-xs"
+                className="h-9 w-52 bg-white text-xs"
                 value={range.from}
                 onChange={(from) => {
                   setRange({ ...range, from });
@@ -334,7 +334,7 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
             <label className="text-base-content/70 flex items-center gap-2 text-xs">
               Hasta
               <MonthlyDatePicker
-                className="h-8 w-52 bg-white text-xs"
+                className="h-9 w-52 bg-white text-xs"
                 value={range.to}
                 onChange={(to) => {
                   setRange({ ...range, to });
@@ -348,7 +348,7 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
           aria-label="Filtrar estado del turno"
           searchable={false}
           size="sm"
-          className="min-w-0 flex-1 sm:w-44 sm:flex-none"
+          className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"
           value={state}
           onValueChange={(value) => {
             setState(value);
@@ -363,7 +363,7 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
         <SelectInput
           aria-label="Filtrar mantenimiento"
           size="sm"
-          className="min-w-0 flex-1 sm:w-44 sm:flex-none"
+          className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"
           value={maintenance}
           onValueChange={(value) => {
             setMaintenance(value);

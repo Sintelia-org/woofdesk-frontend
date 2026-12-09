@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useState, type ReactNode } from "react";
 import {
+  BadgePercentIcon,
+  BadgePlusIcon,
   CalendarClockIcon,
   CalendarDaysIcon,
   CircleCheckIcon,
@@ -51,6 +53,7 @@ import { getServices } from "@/features/services/requests";
 import { getPets } from "@/features/pets/requests";
 import { money, appointmentDate } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
+import { cn } from "@/lib/cn";
 import { apiClient } from "@/lib/http/client";
 import { getErrorMessage } from "@/lib/query";
 import type { ServerError } from "@/lib/types";
@@ -190,10 +193,15 @@ function AppointmentForm({
   const gross = watch("grossPrice");
   const discountValues = watch("discounts");
   const surchargeValues = watch("surcharges");
-  const net =
-    Number(gross || 0) -
-    discountValues.reduce((sum, d) => sum + (d.amount || 0), 0) +
-    surchargeValues.reduce((sum, s) => sum + (s.amount || 0), 0);
+  const discountTotal = discountValues.reduce(
+    (sum, d) => sum + (d.amount || 0),
+    0,
+  );
+  const surchargeTotal = surchargeValues.reduce(
+    (sum, s) => sum + (s.amount || 0),
+    0,
+  );
+  const net = Number(gross || 0) - discountTotal + surchargeTotal;
   const mutation = useMutation<Appointment, ServerError, AppointmentInput>({
     mutationFn: async (data) => {
       const response = await apiClient.request({
@@ -241,7 +249,7 @@ function AppointmentForm({
     >
       <form
         id="appointment-form"
-        className="modal-form grid gap-4 sm:grid-cols-2"
+        className="modal-form flex flex-col gap-4"
         noValidate
         onSubmit={handleSubmit((data) => {
           if (!mutation.isPending) mutation.mutate(data);
@@ -324,33 +332,40 @@ function AppointmentForm({
             <p className="text-error text-xs">{errors.serviceIds.message}</p>
           ) : null}
         </fieldset>
-        <Field
-          htmlFor="appointment-price"
-          label="Precio bruto"
-          required
-          error={errors.grossPrice?.message}
-        >
-          <FormMoneyInput
-            id="appointment-price"
-            control={control}
-            name="grossPrice"
-          />
-        </Field>
-        <Field htmlFor="appointment-payment" label="Forma de pago">
-          <FormSelect
-            id="appointment-payment"
-            control={control}
-            name="paymentMethod"
-            parseValue={(value) => value || null}
-            options={[
-              { value: "", label: "Sin registrar" },
-              ...Object.entries(paymentLabels).map(([value, label]) => ({
-                value,
-                label,
-              })),
-            ]}
-          />
-        </Field>
+
+        <div className="flex w-full items-start gap-4">
+          <Field
+            htmlFor="appointment-price"
+            label="Precio bruto"
+            required
+            error={errors.grossPrice?.message}
+          >
+            <FormMoneyInput
+              id="appointment-price"
+              control={control}
+              name="grossPrice"
+            />
+          </Field>
+          <Field
+            htmlFor="appointment-payment"
+            className="w-full"
+            label="Forma de pago"
+          >
+            <FormSelect
+              id="appointment-payment"
+              control={control}
+              name="paymentMethod"
+              parseValue={(value) => value || null}
+              options={[
+                { value: "", label: "Sin registrar" },
+                ...Object.entries(paymentLabels).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
+              ]}
+            />
+          </Field>
+        </div>
         <label className="col-span-full flex items-center gap-3 text-sm">
           <input
             type="checkbox"
@@ -359,69 +374,119 @@ function AppointmentForm({
           />
           Turno de mantenimiento (informativo)
         </label>
-        {(["discounts", "surcharges"] as const).map((kind) => {
-          const list = kind === "discounts" ? discounts : surcharges;
-          const label = kind === "discounts" ? "Descuentos" : "Recargos";
-          return (
-            <fieldset
-              key={kind}
-              className="border-secondary/25 col-span-full space-y-2 rounded-xl border p-3"
-            >
-              <legend className="px-1 text-sm font-medium">{label}</legend>
-              {list.fields.map((field, index) => (
-                <div
-                  key={field.formKey}
-                  className="grid grid-cols-[minmax(0,1fr)_9rem_auto] gap-2"
-                >
-                  <div>
-                    <Input
-                      aria-label={`Concepto de ${label.toLowerCase()} ${index + 1}`}
-                      placeholder="Concepto"
-                      {...register(`${kind}.${index}.concept`)}
-                    />
-                    {errors[kind]?.[index]?.concept ? (
-                      <p className="text-error text-xs">
-                        {errors[kind]?.[index]?.concept?.message}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div>
-                    <FormMoneyInput
-                      aria-label={`Monto de ${label.toLowerCase()} ${index + 1}`}
-                      aria-invalid={Boolean(errors[kind]?.[index]?.amount)}
-                      control={control}
-                      name={`${kind}.${index}.amount`}
-                    />
-                    {errors[kind]?.[index]?.amount ? (
-                      <p className="text-error text-xs">
-                        {errors[kind]?.[index]?.amount?.message}
-                      </p>
-                    ) : null}
-                  </div>
+
+        <div className="flex w-full flex-col gap-4">
+          {(["discounts", "surcharges"] as const).map((kind) => {
+            const list = kind === "discounts" ? discounts : surcharges;
+            const meta = adjustmentKinds[kind];
+            const label = meta.label;
+            const subtotal =
+              kind === "discounts" ? discountTotal : surchargeTotal;
+            return (
+              <section
+                key={kind}
+                aria-labelledby={`appointment-${kind}`}
+                className="border-base-300 flex w-full flex-col overflow-hidden rounded-xl border bg-white"
+              >
+                <header className="bg-neutral border-base-300 flex w-full items-center gap-3 border-b px-3 py-2.5 text-white">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                      meta.iconClassName,
+                    )}
+                  >
+                    <meta.Icon className="size-4.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <h3
+                      id={`appointment-${kind}`}
+                      className="text-sm font-semibold"
+                    >
+                      {label}
+                    </h3>
+                    <p className="text-xs text-white/50">{meta.hint}</p>
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 text-sm font-bold tabular-nums",
+                      subtotal ? meta.amountClassName : "text-base-content/50",
+                    )}
+                  >
+                    {subtotal ? `${meta.sign}${money(subtotal)}` : money(0)}
+                  </span>
+                </header>
+                <div className="flex w-full flex-1 flex-col gap-2 p-3">
+                  {list.fields.length === 0 ? (
+                    <p className="text-base-content/60 text-sm">
+                      Sin {label.toLowerCase()} por ahora.
+                    </p>
+                  ) : null}
+                  {list.fields.map((field, index) => (
+                    <div
+                      key={field.formKey}
+                      className="grid grid-cols-[minmax(0,1fr)_8rem_auto] items-start gap-2"
+                    >
+                      <div>
+                        <Input
+                          aria-label={`Concepto de ${label.toLowerCase()} ${index + 1}`}
+                          placeholder="Concepto"
+                          {...register(`${kind}.${index}.concept`)}
+                        />
+                        {errors[kind]?.[index]?.concept ? (
+                          <p className="text-error text-xs">
+                            {errors[kind]?.[index]?.concept?.message}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div>
+                        <FormMoneyInput
+                          aria-label={`Monto de ${label.toLowerCase()} ${index + 1}`}
+                          aria-invalid={Boolean(errors[kind]?.[index]?.amount)}
+                          control={control}
+                          name={`${kind}.${index}.amount`}
+                        />
+                        {errors[kind]?.[index]?.amount ? (
+                          <p className="text-error text-xs">
+                            {errors[kind]?.[index]?.amount?.message}
+                          </p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Quitar ${meta.one} ${index + 1}`}
+                        className="btn btn-ghost btn-square text-error"
+                        onClick={() => list.remove(index)}
+                      >
+                        <Trash2Icon className="size-4" />
+                      </button>
+                    </div>
+                  ))}
                   <button
                     type="button"
-                    aria-label="Quitar ajuste"
-                    className="btn btn-ghost btn-square text-error"
-                    onClick={() => list.remove(index)}
+                    className="border-base-300 text-primary-ink hover:border-secondary hover:bg-base-200/50 mt-auto flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm font-semibold transition-colors"
+                    onClick={() =>
+                      list.append({ concept: "", amount: Number.NaN })
+                    }
                   >
-                    <Trash2Icon className="size-4" />
+                    <PlusIcon aria-hidden="true" className="size-4" />
+                    Agregar {meta.one}
                   </button>
                 </div>
-              ))}
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => list.append({ concept: "", amount: Number.NaN })}
-              >
-                <PlusIcon className="size-4" />
-                Agregar {kind === "discounts" ? "descuento" : "recargo"}
-              </button>
-            </fieldset>
-          );
-        })}
-        <div className="bg-accent/15 col-span-full flex items-center justify-between rounded-xl p-4">
-          <span className="text-sm">Total estimado</span>
-          <strong className="text-xl">{money(net)}</strong>
+              </section>
+            );
+          })}
+        </div>
+        <div className="col-span-full">
+          <AppointmentReceipt
+            title="Cuenta estimada"
+            totalLabel="Total estimado"
+            gross={Number(gross || 0)}
+            discounts={receiptLines(discountValues, "d")}
+            surcharges={receiptLines(surchargeValues, "s")}
+            net={net}
+            paymentMethod={watch("paymentMethod")}
+          />
         </div>
         <Field
           className="col-span-full"
@@ -524,7 +589,23 @@ export function AppointmentDetailsModal({
             services={appointment.services.map((service) => service.name)}
           />
 
-          <AppointmentReceipt appointment={appointment} />
+          <AppointmentReceipt
+            title="Cuenta"
+            totalLabel="Total"
+            gross={appointment.grossPrice}
+            discounts={appointment.discounts.map((item) => ({
+              key: `d-${item.id}`,
+              concept: item.concept,
+              amount: item.amount,
+            }))}
+            surcharges={appointment.surcharges.map((item) => ({
+              key: `s-${item.id}`,
+              concept: item.concept,
+              amount: item.amount,
+            }))}
+            net={appointment.netPrice}
+            paymentMethod={appointment.paymentMethod}
+          />
 
           <DetailNote Icon={NotebookPenIcon} title="Observaciones">
             {appointment.info || "Sin observaciones."}
@@ -558,24 +639,83 @@ const timeFormat = new Intl.DateTimeFormat("es-AR", {
   minute: "2-digit",
 });
 
+// Discounts subtract and surcharges add: each kind keeps its own color, sign
+// and icon in the form and in the receipt.
+const adjustmentKinds = {
+  discounts: {
+    label: "Descuentos",
+    one: "descuento",
+    hint: "Se restan del precio bruto",
+    Icon: BadgePercentIcon,
+    iconClassName: "bg-success/15 text-success",
+    amountClassName: "text-success",
+    sign: "−",
+  },
+  surcharges: {
+    label: "Recargos",
+    one: "recargo",
+    hint: "Se suman al precio bruto",
+    Icon: BadgePlusIcon,
+    iconClassName: "bg-primary/20 text-primary-ink",
+    amountClassName: "text-primary-ink",
+    sign: "+",
+  },
+} as const;
+
+type ReceiptLine = { key: string; concept: string; amount: number };
+
+/** The form's adjustments as receipt lines, skipping rows without an amount. */
+function receiptLines(
+  values: { concept: string; amount: number }[],
+  prefix: string,
+): ReceiptLine[] {
+  return values.flatMap((item, index) =>
+    item.amount
+      ? [
+          {
+            key: `${prefix}-${index}`,
+            concept: item.concept.trim() || "Sin concepto",
+            amount: item.amount,
+          },
+        ]
+      : [],
+  );
+}
+
 /** The bill as a salon ticket: base price, adjustments and the total. */
-function AppointmentReceipt({ appointment }: { appointment: Appointment }) {
+function AppointmentReceipt({
+  title,
+  totalLabel,
+  gross,
+  discounts,
+  surcharges,
+  net,
+  paymentMethod,
+}: {
+  title: string;
+  totalLabel: string;
+  gross: number;
+  discounts: ReceiptLine[];
+  surcharges: ReceiptLine[];
+  net: number;
+  paymentMethod: Appointment["paymentMethod"] | undefined;
+}) {
   return (
     <section
-      aria-label="Cuenta del turno"
+      aria-label={title}
       className="border-base-300 bg-base-200/50 relative rounded-xl border"
     >
       <h3 className="text-primary-ink flex items-center gap-1.5 px-4 pt-3 text-[11px] font-semibold">
         <ReceiptTextIcon aria-hidden="true" className="size-3.5" />
-        Cuenta
+        {title}
       </h3>
       <dl className="flex flex-col gap-1.5 px-4 pt-2 pb-3 text-sm">
         <div className="flex justify-between gap-3">
           <dt>Precio bruto</dt>
-          <dd className="tabular-nums">{money(appointment.grossPrice)}</dd>
+          <dd className="tabular-nums">{money(gross)}</dd>
         </div>
-        {appointment.discounts.map((item) => (
-          <div key={`d-${item.id}`} className="flex justify-between gap-3">
+        {discounts.map((item) => (
+          <div key={item.key} className="flex justify-between gap-3">
             <dt className="text-base-content/75 min-w-0">
               Descuento: {item.concept}
             </dt>
@@ -584,8 +724,8 @@ function AppointmentReceipt({ appointment }: { appointment: Appointment }) {
             </dd>
           </div>
         ))}
-        {appointment.surcharges.map((item) => (
-          <div key={`s-${item.id}`} className="flex justify-between gap-3">
+        {surcharges.map((item) => (
+          <div key={item.key} className="flex justify-between gap-3">
             <dt className="text-base-content/75 min-w-0">
               Recargo: {item.concept}
             </dt>
@@ -602,17 +742,17 @@ function AppointmentReceipt({ appointment }: { appointment: Appointment }) {
         <div className="border-base-300 mx-4 border-t border-dashed" />
       </div>
       <div className="flex items-end justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-primary-ink text-[11px] font-semibold">Total</p>
-          <p className="text-base-content/70 flex items-center gap-1 text-xs">
-            <WalletIcon aria-hidden="true" className="size-3.5" />
-            {appointment.paymentMethod
-              ? paymentLabels[appointment.paymentMethod]
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-base font-bold">{totalLabel}</p>
+          <p className="text-base-content/70 flex items-center gap-1.5 text-sm">
+            <WalletIcon aria-hidden="true" className="size-4" />
+            {paymentMethod
+              ? paymentLabels[paymentMethod]
               : "Pago sin registrar"}
           </p>
         </div>
-        <p className="text-2xl font-bold tracking-tight tabular-nums">
-          {money(appointment.netPrice)}
+        <p className="text-primary-ink text-3xl font-bold tracking-tight tabular-nums">
+          {money(net)}
         </p>
       </div>
     </section>

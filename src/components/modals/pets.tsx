@@ -7,8 +7,8 @@ import {
   BoneIcon,
   CakeIcon,
   CatIcon,
-  CircleCheckIcon,
-  CircleOffIcon,
+  CircleCheckBigIcon,
+  CircleXIcon,
   DogIcon,
   MarsIcon,
   NotebookPenIcon,
@@ -396,10 +396,10 @@ export function PetDetailsModal({
               {speciesLabels[pet.species]}
             </DetailChip>
             <DetailChip
-              Icon={pet.active ? CircleCheckIcon : CircleOffIcon}
-              tone={pet.active ? "success" : "muted"}
+              Icon={pet.active ? CircleCheckBigIcon : CircleXIcon}
+              tone={pet.active ? "success" : "error"}
             >
-              {pet.active ? "Activa" : "Inactiva"}
+              {pet.active ? "Activo" : "Inactivo"}
             </DetailChip>
           </div>
 

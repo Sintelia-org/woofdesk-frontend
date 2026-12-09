@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { InfoNote } from "@/components/banner";
 import { Modal } from "@/components/modal";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
@@ -95,10 +96,10 @@ export function ServiceModal({
         >
           <Textarea id="service-info" {...register("info")} />
         </Field>
-        <p className="text-base-content/55 text-xs">
+        <InfoNote>
           El precio se define en cada turno. Los servicios no se eliminan ni
           desactivan.
-        </p>
+        </InfoNote>
       </form>
     </Modal>
   );
