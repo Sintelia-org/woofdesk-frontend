@@ -15,8 +15,13 @@ import { ErrorAlert, ErrorLabel } from "@/components/forms";
 import { Button } from "@/components/shadcn/button";
 import { LoadingScreen, RouteProgressBar } from "@/components/loading";
 import { getErrorMessage } from "@/lib/query";
-import { useSession } from "@/features/session/session.client";
-import { loginResponseSchema } from "@/features/session/session.common";
+import { ConnectionNotice, isApiUnreachable } from "./connection-notice";
+import Link from "next/link";
+import { getSession, useSession } from "@/features/session/session.client";
+import {
+  homeHref,
+  loginResponseSchema,
+} from "@/features/session/session.common";
 import { DitherSalon, type SalonMood } from "./dither-salon";
 
 type Input = z.infer<typeof inputSchema>;
@@ -37,8 +42,8 @@ export default function LoginPage() {
   const [isRedirecting, startRedirect] = useTransition();
   useEffect(() => {
     if (!session.data) return;
-    const dashboardHref = `/${session.data.orgId}/dashboard`;
-    startRedirect(() => router.replace(dashboardHref));
+    const href = homeHref(session.data);
+    startRedirect(() => router.replace(href));
   }, [session.data, router]);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isRecoveryPasswordModalOpen, setIsRecoveryPasswordModalOpen] =
@@ -66,10 +71,14 @@ export default function LoginPage() {
       const response = await apiClient.post("/api/auth/login", data);
       return loginResponseSchema.parse(response.data);
     },
-    onSuccess: async (result) => {
+    onSuccess: async () => {
       queryClient.clear();
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-      startRedirect(() => router.replace(`/${result.user.orgId}/dashboard`));
+      // A self-registered admin may still have to create the salon.
+      const me = await queryClient.fetchQuery({
+        queryKey: ["session"],
+        queryFn: getSession,
+      });
+      startRedirect(() => router.replace(homeHref(me)));
     },
   });
   const isSubmitting = mutation.isPending || isRedirecting;
@@ -98,7 +107,10 @@ export default function LoginPage() {
 
   // The form only appears once /me confirms there is no session; an existing
   // session keeps the loading screen until the dashboard route commits.
-  if (session.isPending) return <LoadingScreen />;
+  // Only the first check waits. A retry after an error starts "pending" again
+  // (the query never had data), and must not hide the form behind it.
+  if (session.isPending && session.errorUpdateCount === 0)
+    return <LoadingScreen />;
   if (session.data) return <LoadingScreen />;
 
   return (
@@ -128,6 +140,7 @@ export default function LoginPage() {
           <p className="text-base-content/70 mt-3 leading-relaxed font-medium">
             Entrá para ver la agenda de hoy, tus clientes y sus perros.
           </p>
+          <ConnectionNotice show={isApiUnreachable(session)} />
           <form
             onSubmit={handleSubmit(onSubmit)}
             aria-busy={isSubmitting}
@@ -215,6 +228,15 @@ export default function LoginPage() {
                   : "Ingresar"}
             </Button>
           </form>
+          <p className="text-base-content/70 mt-6 text-center text-sm">
+            ¿Todavía no usás WoofDesk?{" "}
+            <Link
+              href="/registro"
+              className="text-primary-ink font-semibold hover:underline"
+            >
+              Creá tu cuenta
+            </Link>
+          </p>
         </div>
         <p className="text-base-content/60 text-center text-xs lg:text-left">
           © {new Date().getFullYear()} WoofDesk

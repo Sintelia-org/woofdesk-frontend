@@ -11,7 +11,8 @@ fuentes:
   - src/features/employees/requests.ts
   - src/features/users/requests.ts
   - src/features/roles/requests.ts
-verificado: 2026-11-27
+  - src/features/onboarding/requests.ts
+verificado: 2026-12-01
 ---
 
 # Mapa de vistas
@@ -30,10 +31,12 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 
 | Nombre en la UI | Ruta | Archivos clave | Endpoints |
 | --- | --- | --- | --- |
-| (entrada) | `/` | `src/app/page.tsx` | `GET /api/auth/me`; decide entre dashboard y login |
+| (entrada) | `/` | `src/app/page.tsx` | `GET /api/auth/me`; decide entre login, onboarding (`homeHref`) y dashboard |
 | Login / "Hola de nuevo." | `/login` | `src/app/(auth)/login/page.tsx`, escena 3D interactiva con tramado (juego, baño, secado y espejo): línea de tiempo en `dither-salon.tsx` y motor three.js, cargado aparte, en `salon-3d.ts`, `RecoveryPasswordModal` en `src/components/modals/auth.tsx` | `POST /api/auth/login`, `POST /api/auth/forgot-password` |
+| Crear cuenta / "Abrí tu peluquería." | `/registro` | `src/app/(auth)/registro/page.tsx` (misma escena 3D que el login) | `POST /api/auth/register` |
+| Configuración inicial (onboarding) | `/[org]/onboarding` | `src/features/onboarding/onboarding-page.tsx`, `onboarding-steps.tsx`; fuera de `(general)`, sin menú | `POST`/`GET`/`PUT /api/organization`, `POST /api/onboarding/steps/{key}`, `POST /api/onboarding/skip-all`, y los de servicios, usuarios, personal, clientes, mascotas y turnos |
 | Elegí una contraseña nueva | `/reset-password` | `src/app/(auth)/reset-password/page.tsx` | `POST /api/auth/reset-password` con `?token` del mail |
-| Resumen | `/[org]/dashboard` | `src/features/dashboard/dashboard-page.tsx`, `daily-income-chart.tsx` | `GET /api/appointments` (mes y próximos), `GET /api/pets/{id}` |
+| Resumen | `/[org]/dashboard` | `src/features/dashboard/dashboard-page.tsx` (con el aviso de pasos pendientes del onboarding), `daily-income-chart.tsx` | `GET /api/appointments` (mes y próximos), `GET /api/pets/{id}` |
 | Agenda | `/[org]/agenda` | `src/features/appointments/appointments-page.tsx` con `view="agenda"` | Igual que Turnos |
 | Turnos | `/[org]/turnos` | `appointments-page.tsx` con `view="table"`, `appointment-calendar.tsx`, `appointment-card.tsx`, `src/components/modals/appointments.tsx` | `GET/POST/PUT/DELETE /api/appointments`, `POST /{id}/complete`, `POST /{id}/reopen`, `GET /api/services`, `GET /api/pets` |
 | Mascotas | `/[org]/mascotas` | `src/features/pets/components/pets-page.tsx`, `src/components/modals/pets.tsx` | `/api/pets` (CRUD, activar), `GET /api/clients`, `GET /api/breeds` |

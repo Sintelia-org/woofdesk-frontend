@@ -8,5 +8,7 @@ export type ApiErrorBody = {
   code?: string;
   errors?: Record<string, string | string[]>;
   existingClients?: { id: number; name: string; phone: string }[];
+  /** Sent with 429 TOO_MANY_ATTEMPTS (login and registration limits). */
+  retryAfterSeconds?: number;
 };
 export type ServerError = AxiosError<ApiErrorBody>;

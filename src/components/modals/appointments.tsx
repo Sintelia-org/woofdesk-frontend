@@ -74,16 +74,20 @@ export function CreateAppointmentModal({
   isOpen,
   onClose,
   initialDatetime,
+  onCreated,
 }: {
   isOpen: boolean;
   onClose: () => void;
   initialDatetime?: string;
+  /** Runs after the appointment is saved, before the modal closes. */
+  onCreated?: () => void;
 }) {
   return (
     <AppointmentForm
       isOpen={isOpen}
       onClose={onClose}
       initialDatetime={initialDatetime}
+      onCreated={onCreated}
     />
   );
 }
@@ -130,11 +134,13 @@ function AppointmentForm({
   isOpen,
   onClose,
   initialDatetime,
+  onCreated,
 }: {
   appointment?: Appointment;
   initialDatetime?: string;
   isOpen: boolean;
   onClose: () => void;
+  onCreated?: () => void;
 }) {
   const queryClient = useQueryClient();
   const session = useSession();
@@ -204,6 +210,7 @@ function AppointmentForm({
         queryKey: ["appointments", session.data?.orgId],
       });
       toast.success(appointment ? "Cambios guardados" : "Turno agregado");
+      if (!appointment) onCreated?.();
       onClose();
     },
   });

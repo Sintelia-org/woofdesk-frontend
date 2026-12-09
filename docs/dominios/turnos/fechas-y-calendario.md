@@ -8,7 +8,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentController.java
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
   - backend:src/main/java/com/peluqueria/turnos/organization/Organization.java
-backend_ref: 0f52ed1
+backend_ref: c434710
 verificado: 2026-11-27
 ---
 
@@ -26,7 +26,7 @@ verificado: 2026-11-27
 - **Lo que se muestra y se edita** usa la zona del **dispositivo**, con una aclaración visible.
 - Al guardar se manda un instante absoluto con zona: `new Date(local).toISOString()`.
 - Las respuestas traen `datetime` con el offset de la organización (por ejemplo `-03:00`). `createdAt` y `updatedAt` vienen en UTC.
-- `/me` no trae la zona de la organización. Solo la expone `GET /api/organization`, que la UI todavía no usa. No la adivines.
+- `/me` no trae la zona de la organización. Solo la expone `GET /api/organization`, que hoy usa únicamente el onboarding. No la adivines.
 
 ## Rangos de consulta
 

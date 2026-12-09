@@ -110,10 +110,13 @@ function ZodIssueList({ issues }: { issues: ZodIssue[] }) {
 export function ErrorState({
   error,
   retry,
+  retrying = false,
   className,
 }: {
   error: unknown;
   retry?: () => void;
+  /** The retry is in flight: the button shows it instead of looking idle. */
+  retrying?: boolean;
   className?: string;
 }) {
   const issues = error instanceof ZodError ? error.issues : [];
@@ -138,9 +141,11 @@ export function ErrorState({
         </p>
       )}
       {retry ? (
-        <Button type="button" size="sm" onClick={retry}>
-          <RotateCwIcon className="size-4" aria-hidden="true" />
-          Reintentar
+        <Button type="button" size="sm" onClick={retry} loading={retrying}>
+          {retrying ? null : (
+            <RotateCwIcon className="size-4" aria-hidden="true" />
+          )}
+          {retrying ? "Reintentando…" : "Reintentar"}
         </Button>
       ) : null}
     </div>
