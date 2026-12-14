@@ -5,14 +5,19 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
 import { useState, type ReactNode } from "react";
+import { addDays, format } from "date-fns";
 import {
   BadgePercentIcon,
   BadgePlusIcon,
   CalendarClockIcon,
   CalendarDaysIcon,
+  CalendarXIcon,
+  CircleAlertIcon,
   CircleCheckIcon,
+  CircleXIcon,
   ClockIcon,
   HistoryIcon,
+  HourglassIcon,
   NotebookPenIcon,
   PlusIcon,
   ReceiptTextIcon,
@@ -20,7 +25,9 @@ import {
   ScissorsIcon,
   Trash2Icon,
   UserRoundIcon,
+  UsersRoundIcon,
   WalletIcon,
+  type LucideIcon,
 } from "lucide-react";
 import {
   DetailChip,
@@ -30,7 +37,12 @@ import {
   DetailTitle,
 } from "@/components/detail";
 import { toast } from "sonner";
-import { Modal, AlertWithMutationModal } from "@/components/modal";
+import {
+  Modal,
+  AlertWithMutationModal,
+  ModalSummary,
+} from "@/components/modal";
+import type { DialogTypes } from "@/components/shadcn/dialog";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
 import { FormMoneyInput } from "@/components/money-input";
@@ -41,22 +53,39 @@ import { LoadingSpinner } from "@/components/loading";
 import { FormActions } from "./form-actions";
 import {
   appointmentInputSchema,
-  appointmentSchema,
   paymentLabels,
   paymentMethodSchema,
+  stateLabels,
   type Appointment,
   type AppointmentInput,
+  type AppointmentState,
   type AppointmentSummary,
 } from "@/features/appointments/schemas";
-import { getAppointment } from "@/features/appointments/requests";
+import {
+  cancelAppointment,
+  deleteAppointment,
+  getAppointment,
+  getAppointments,
+  restoreAppointment,
+  saveAppointment,
+} from "@/features/appointments/requests";
+import { getEmployees } from "@/features/employees/requests";
+import { checkSlot } from "@/features/schedule/availability";
+import {
+  getScheduleExceptions,
+  getScheduleSettings,
+} from "@/features/schedule/requests";
+import { durationPresets, formatDuration } from "@/features/schedule/schemas";
 import { getServices } from "@/features/services/requests";
 import { getPets } from "@/features/pets/requests";
-import { money, appointmentDate } from "@/features/shared/format";
+import { money, appointmentDate, roleLabels } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
 import { cn } from "@/lib/cn";
 import { apiClient } from "@/lib/http/client";
-import { getErrorMessage } from "@/lib/query";
+import { getErrorMessage, type UserFacingError } from "@/lib/query";
 import type { ServerError } from "@/lib/types";
+
+type AppointmentError = ServerError | UserFacingError;
 
 async function loadPets(search: string, page: number) {
   const result = await getPets({ search, page, size: 20, active: true });
@@ -85,13 +114,31 @@ export function CreateAppointmentModal({
   /** Runs after the appointment is saved, before the modal closes. */
   onCreated?: () => void;
 }) {
+  const orgId = useSession().data?.orgId;
+  // A new appointment starts with the salon's usual duration.
+  const settingsQuery = useQuery({
+    queryKey: ["schedule", orgId, "settings"],
+    queryFn: () => getScheduleSettings(orgId ?? 0),
+    enabled: Boolean(orgId),
+  });
+  if (settingsQuery.data)
+    return (
+      <AppointmentForm
+        isOpen={isOpen}
+        onClose={onClose}
+        initialDatetime={initialDatetime}
+        defaultDuration={settingsQuery.data.defaultDurationMinutes}
+        onCreated={onCreated}
+      />
+    );
   return (
-    <AppointmentForm
-      isOpen={isOpen}
-      onClose={onClose}
-      initialDatetime={initialDatetime}
-      onCreated={onCreated}
-    />
+    <Modal isOpen={isOpen} onClose={onClose} title="Agregar turno">
+      {settingsQuery.isError ? (
+        <ErrorAlert message={getErrorMessage(settingsQuery.error)} />
+      ) : (
+        <LoadingSpinner aria-label="Preparando el turno" />
+      )}
+    </Modal>
   );
 }
 export function UpdateAppointmentModal({
@@ -137,16 +184,45 @@ function AppointmentForm({
   isOpen,
   onClose,
   initialDatetime,
+  defaultDuration = 60,
   onCreated,
 }: {
   appointment?: Appointment;
   initialDatetime?: string;
+  defaultDuration?: number;
   isOpen: boolean;
   onClose: () => void;
   onCreated?: () => void;
 }) {
   const queryClient = useQueryClient();
   const session = useSession();
+  const orgId = session.data?.orgId;
+  const isAdmin = session.data?.role === "ADMIN";
+  // The staff list is ADMIN-only in the API; other roles keep what is assigned.
+  const employeesQuery = useQuery<
+    Awaited<ReturnType<typeof getEmployees>>,
+    ServerError
+  >({
+    queryKey: ["employees", orgId, "picker"],
+    queryFn: () => getEmployees({ page: 0, size: 100, active: true }),
+    enabled: Boolean(orgId) && isAdmin,
+    retry: false,
+  });
+  const assigned = appointment?.employees ?? [];
+  const staff = [
+    ...(employeesQuery.data?.content.map((employee) => ({
+      id: employee.id,
+      name: employee.name,
+      detail: roleLabels[employee.role] ?? employee.role,
+    })) ?? []),
+    // Someone assigned before being deactivated stays visible and removable.
+    ...assigned
+      .filter(
+        (employee) =>
+          !employeesQuery.data?.content.some((item) => item.id === employee.id),
+      )
+      .map((employee) => ({ ...employee, detail: "Inactivo" })),
+  ];
   const servicesQuery = useQuery<
     Awaited<ReturnType<typeof getServices>>,
     ServerError
@@ -169,6 +245,8 @@ function AppointmentForm({
       datetime: appointment
         ? toLocalInput(appointment.datetime)
         : (initialDatetime ?? ""),
+      durationMinutes: appointment?.durationMinutes ?? defaultDuration,
+      employeeIds: assigned.map((employee) => employee.id),
       serviceIds: appointment?.services.map((s) => s.id) ?? [],
       grossPrice: appointment?.grossPrice ?? 0,
       maintenance: appointment?.maintenance ?? false,
@@ -190,6 +268,9 @@ function AppointmentForm({
     keyName: "formKey",
   });
   const selectedServices = watch("serviceIds");
+  const selectedStaff = watch("employeeIds");
+  const duration = watch("durationMinutes");
+  const datetime = watch("datetime");
   const gross = watch("grossPrice");
   const discountValues = watch("discounts");
   const surchargeValues = watch("surcharges");
@@ -202,27 +283,32 @@ function AppointmentForm({
     0,
   );
   const net = Number(gross || 0) - discountTotal + surchargeTotal;
-  const mutation = useMutation<Appointment, ServerError, AppointmentInput>({
-    mutationFn: async (data) => {
-      const response = await apiClient.request({
-        method: appointment ? "PUT" : "POST",
-        url: appointment
-          ? `/api/appointments/${appointment.id}`
-          : "/api/appointments",
-        data: { ...data, datetime: new Date(data.datetime).toISOString() },
-      });
-      return appointmentSchema.parse(response.data);
+  const mutation = useMutation<Appointment, AppointmentError, AppointmentInput>(
+    {
+      mutationFn: (data) => {
+        if (!orgId) throw new Error("Sin organización");
+        const names = new Map(staff.map((employee) => [employee.id, employee]));
+        return saveAppointment(orgId, {
+          id: appointment?.id,
+          data,
+          employees: data.employeeIds.flatMap((id) => {
+            const employee = names.get(id);
+            return employee ? [{ id, name: employee.name }] : [];
+          }),
+        });
+      },
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({
+          queryKey: ["appointments", session.data?.orgId],
+        });
+        toast.success(appointment ? "Cambios guardados" : "Turno agregado");
+        if (!appointment) onCreated?.();
+        onClose();
+      },
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ["appointments", session.data?.orgId],
-      });
-      toast.success(appointment ? "Cambios guardados" : "Turno agregado");
-      if (!appointment) onCreated?.();
-      onClose();
-    },
-  });
-  const isCompleted = appointment?.state === "COMPLETED";
+  );
+  // Only scheduled appointments are editable; the others are reopened first.
+  const locked = Boolean(appointment && appointment.state !== "SCHEDULED");
   return (
     <Modal
       isOpen={isOpen}
@@ -232,9 +318,7 @@ function AppointmentForm({
       className="max-w-3xl"
       footer={
         <fieldset
-          disabled={
-            isCompleted || servicesQuery.isError || servicesQuery.isPending
-          }
+          disabled={locked || servicesQuery.isError || servicesQuery.isPending}
           className="col-span-full"
         >
           <FormActions
@@ -255,10 +339,11 @@ function AppointmentForm({
           if (!mutation.isPending) mutation.mutate(data);
         })}
       >
-        {isCompleted ? (
+        {locked ? (
           <div className="bg-warning/10 text-warning col-span-full rounded-xl p-3 text-sm">
-            El turno está completado. Un administrador debe volver a agendarlo
-            antes de editar.
+            El turno está{" "}
+            {appointment?.state === "CANCELLED" ? "cancelado" : "completado"}.
+            Un administrador debe volver a agendarlo antes de editar.
           </div>
         ) : null}
         <RecordSelect
@@ -292,6 +377,59 @@ function AppointmentForm({
           />
         </Field>
         <fieldset className="col-span-full flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">
+            Duración
+            <span aria-hidden="true" className="text-error ml-1">
+              *
+            </span>
+          </legend>
+          <div className="flex flex-wrap items-center gap-2">
+            {durationPresets.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                aria-pressed={duration === minutes}
+                className={cn(
+                  "min-h-9 rounded-lg border px-3.5 text-sm font-semibold transition-colors",
+                  duration === minutes
+                    ? "bg-neutral border-neutral text-neutral-content"
+                    : "border-secondary/40 hover:bg-secondary/10 bg-white",
+                )}
+                onClick={() =>
+                  setValue("durationMinutes", minutes, { shouldValidate: true })
+                }
+              >
+                {formatDuration(minutes)}
+              </button>
+            ))}
+            <label className="text-base-content/70 flex items-center gap-2 text-sm">
+              Otra
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={15}
+                max={720}
+                step={5}
+                className="w-20 tabular-nums"
+                aria-label="Duración en minutos"
+                aria-invalid={Boolean(errors.durationMinutes)}
+                {...register("durationMinutes", { valueAsNumber: true })}
+              />
+              min
+            </label>
+          </div>
+          {errors.durationMinutes ? (
+            <p role="alert" className="text-error text-xs">
+              {errors.durationMinutes.message}
+            </p>
+          ) : null}
+          <AvailabilityHint
+            datetime={datetime}
+            durationMinutes={duration}
+            excludeId={appointment?.id}
+          />
+        </fieldset>
+        <fieldset className="col-span-full flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">Servicios *</legend>
           {servicesQuery.isPending ? (
             <LoadingSpinner className="size-5" />
@@ -302,7 +440,7 @@ function AppointmentForm({
               {servicesQuery.data?.map((service) => (
                 <label
                   key={service.id}
-                  className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm"
+                  className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"
                 >
                   <input
                     type="checkbox"
@@ -331,6 +469,55 @@ function AppointmentForm({
           {errors.serviceIds ? (
             <p className="text-error text-xs">{errors.serviceIds.message}</p>
           ) : null}
+        </fieldset>
+        <fieldset className="col-span-full flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">Quién lo atiende</legend>
+          {isAdmin && employeesQuery.isPending ? (
+            <LoadingSpinner className="size-5" />
+          ) : isAdmin && employeesQuery.isError ? (
+            <ErrorAlert message={getErrorMessage(employeesQuery.error)} />
+          ) : isAdmin ? (
+            staff.length ? (
+              <div className="flex flex-wrap gap-2">
+                {staff.map((employee) => (
+                  <label
+                    key={employee.id}
+                    className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-xs checkbox-primary"
+                      checked={selectedStaff.includes(employee.id)}
+                      onChange={(event) =>
+                        setValue(
+                          "employeeIds",
+                          event.target.checked
+                            ? [...selectedStaff, employee.id]
+                            : selectedStaff.filter((id) => id !== employee.id),
+                        )
+                      }
+                    />
+                    {employee.name}
+                    <span className="text-base-content/60 text-xs">
+                      {employee.detail}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-base-content/60 text-sm">
+                Todavía no cargaste personal. Sumalo en Configuración ›
+                Personal.
+              </p>
+            )
+          ) : (
+            <p className="text-base-content/70 text-sm">
+              {assigned.length
+                ? assigned.map((employee) => employee.name).join(", ")
+                : "Sin asignar."}{" "}
+              Solo un administrador puede cambiar quién atiende el turno.
+            </p>
+          )}
         </fieldset>
 
         <div className="flex w-full items-start gap-4">
@@ -500,6 +687,108 @@ function AppointmentForm({
     </Modal>
   );
 }
+/**
+ * Live preview of the agenda rules for the chosen time: when the dog leaves and
+ * whether the salon is open and has room. Saving checks the same rules again.
+ */
+function AvailabilityHint({
+  datetime,
+  durationMinutes,
+  excludeId,
+}: {
+  datetime: string;
+  durationMinutes: number;
+  excludeId?: number;
+}) {
+  const orgId = useSession().data?.orgId;
+  const start = new Date(datetime);
+  const valid =
+    Boolean(datetime) &&
+    Number.isFinite(start.getTime()) &&
+    Number.isInteger(durationMinutes) &&
+    durationMinutes >= 15;
+  const day = valid ? format(start, "yyyy-MM-dd") : "";
+  const settingsQuery = useQuery({
+    queryKey: ["schedule", orgId, "settings"],
+    queryFn: () => getScheduleSettings(orgId ?? 0),
+    enabled: Boolean(orgId),
+  });
+  const exceptionsQuery = useQuery({
+    queryKey: ["schedule", orgId, "exceptions"],
+    queryFn: () => getScheduleExceptions(orgId ?? 0),
+    enabled: Boolean(orgId),
+  });
+  const dayQuery = useQuery({
+    queryKey: ["appointments", orgId, "day", day],
+    queryFn: () =>
+      getAppointments({
+        from: format(addDays(start, -1), "yyyy-MM-dd"),
+        to: format(addDays(start, 1), "yyyy-MM-dd"),
+      }),
+    enabled: Boolean(orgId) && valid,
+    retry: false,
+  });
+  if (!valid) return null;
+  const end = new Date(start.getTime() + durationMinutes * 60_000);
+  const leaves = `Sale a las ${format(end, "HH:mm")}`;
+  if (!settingsQuery.data || !exceptionsQuery.data || !dayQuery.data)
+    return (
+      <p className="text-base-content/60 flex items-center gap-2 text-xs">
+        <HourglassIcon aria-hidden="true" className="size-3.5" />
+        {leaves}. Revisando la disponibilidad…
+      </p>
+    );
+  const result = checkSlot({
+    start,
+    durationMinutes,
+    settings: settingsQuery.data,
+    exceptions: exceptionsQuery.data,
+    appointments: dayQuery.data,
+    excludeId,
+  });
+  const free = result.ok ? result.capacity - result.overlapping - 1 : 0;
+  return (
+    <p
+      role="status"
+      className={cn(
+        "flex items-start gap-2 rounded-md border px-3 py-2 text-sm",
+        result.ok
+          ? "border-success/30 bg-success/10"
+          : "border-warning/40 bg-warning/10",
+      )}
+    >
+      {result.ok ? (
+        <CircleCheckIcon
+          aria-hidden="true"
+          className="text-success mt-0.5 size-4 shrink-0"
+        />
+      ) : (
+        <CircleAlertIcon
+          aria-hidden="true"
+          className="text-warning mt-0.5 size-4 shrink-0"
+        />
+      )}
+      <span>
+        <strong className="font-semibold tabular-nums">{leaves}.</strong>{" "}
+        {result.ok
+          ? free
+            ? `Después de este turno queda lugar para ${free} ${free === 1 ? "perro más" : "perros más"} en ese horario.`
+            : "Con este turno se completa el lugar en ese horario."
+          : result.message}
+      </span>
+    </p>
+  );
+}
+
+const stateChips = {
+  SCHEDULED: { Icon: CalendarClockIcon, tone: "warning" },
+  COMPLETED: { Icon: CircleCheckIcon, tone: "success" },
+  CANCELLED: { Icon: CircleXIcon, tone: "error" },
+} as const satisfies Record<
+  AppointmentState,
+  { Icon: typeof CircleXIcon; tone: "warning" | "success" | "error" }
+>;
+
 export function AppointmentDetailsModal({
   id,
   isOpen,
@@ -521,7 +810,7 @@ export function AppointmentDetailsModal({
     retry: false,
   });
   const appointment = query.data;
-  const completed = appointment?.state === "COMPLETED";
+  const stateChip = appointment ? stateChips[appointment.state] : undefined;
   return (
     <Modal
       isOpen={isOpen}
@@ -550,12 +839,11 @@ export function AppointmentDetailsModal({
             <DetailChip Icon={UserRoundIcon} label="Responsable">
               {appointment.clientName}
             </DetailChip>
-            <DetailChip
-              Icon={completed ? CircleCheckIcon : CalendarClockIcon}
-              tone={completed ? "success" : "warning"}
-            >
-              {completed ? "Completado" : "Agendado"}
-            </DetailChip>
+            {stateChip ? (
+              <DetailChip Icon={stateChip.Icon} tone={stateChip.tone}>
+                {stateLabels[appointment.state]}
+              </DetailChip>
+            ) : null}
             {appointment.maintenance ? (
               <DetailChip Icon={RefreshCwIcon} tone="accent">
                 Mantenimiento
@@ -576,14 +864,35 @@ export function AppointmentDetailsModal({
             </DetailFact>
             <DetailFact
               Icon={ClockIcon}
-              label="Hora"
+              label="Horario"
               className="col-span-2 sm:col-span-1"
             >
               <span className="tabular-nums">
-                {timeFormat.format(new Date(appointment.datetime))}
+                {timeFormat.format(new Date(appointment.datetime))} a{" "}
+                {timeFormat.format(new Date(appointment.endsAt))}
               </span>
             </DetailFact>
+            <DetailFact Icon={HourglassIcon} label="Duración">
+              {formatDuration(appointment.durationMinutes)}
+            </DetailFact>
+            <DetailFact
+              Icon={UsersRoundIcon}
+              label="Quién lo atiende"
+              className="sm:col-span-2"
+            >
+              {appointment.employees.length
+                ? appointment.employees
+                    .map((employee) => employee.name)
+                    .join(", ")
+                : "Sin asignar"}
+            </DetailFact>
           </dl>
+
+          {appointment.state === "CANCELLED" ? (
+            <DetailNote Icon={CircleXIcon} title="Motivo de la cancelación">
+              {appointment.cancelReason || "Sin motivo cargado."}
+            </DetailNote>
+          ) : null}
 
           <DetailServices
             services={appointment.services.map((service) => service.name)}
@@ -703,7 +1012,7 @@ function AppointmentReceipt({
   return (
     <section
       aria-label={title}
-      className="border-base-300 bg-base-200/50 relative rounded-xl border"
+      className="border-base-300 relative rounded-xl border bg-white"
     >
       <h3 className="text-primary-ink flex items-center gap-1.5 px-4 pt-3 text-[11px] font-semibold">
         <ReceiptTextIcon aria-hidden="true" className="size-3.5" />
@@ -758,6 +1067,39 @@ function AppointmentReceipt({
     </section>
   );
 }
+export type AppointmentAction = "complete" | "reopen" | "cancel" | "delete";
+
+// Reopening leads back to "Agendado", so it takes that state's amber tone.
+const actionStyles = {
+  complete: {
+    title: "Completar turno",
+    done: "Turno completado",
+    icon: CircleCheckIcon,
+    type: "success",
+  },
+  reopen: {
+    title: "Volver a agendar",
+    done: "Turno agendado de nuevo",
+    icon: CalendarClockIcon,
+    type: "warning",
+  },
+  cancel: {
+    title: "Cancelar turno",
+    done: "Turno cancelado",
+    icon: CalendarXIcon,
+    type: "danger",
+  },
+  delete: {
+    title: "Eliminar turno",
+    done: "Turno eliminado",
+    icon: Trash2Icon,
+    type: "danger",
+  },
+} satisfies Record<
+  AppointmentAction,
+  { title: string; done: string; icon: LucideIcon; type: DialogTypes }
+>;
+
 export function AppointmentActionModal({
   appointment,
   action,
@@ -765,28 +1107,35 @@ export function AppointmentActionModal({
   onClose,
 }: {
   appointment: AppointmentSummary;
-  action: "complete" | "reopen" | "delete";
+  action: AppointmentAction;
   isOpen: boolean;
   onClose: () => void;
 }) {
   const session = useSession();
+  const orgId = session.data?.orgId;
   const queryClient = useQueryClient();
   const [payment, setPayment] = useState(appointment.paymentMethod ?? "");
-  const titles = {
-    complete: "Completar turno",
-    reopen: "Volver a agendar",
-    delete: "Eliminar turno",
+  const [reason, setReason] = useState("");
+  const style = actionStyles[action];
+  const descriptions = {
+    complete:
+      "El turno quedará completado y no podrá editarse sin volver a agendarlo.",
+    reopen:
+      appointment.state === "CANCELLED"
+        ? "El turno vuelve a la agenda si su horario sigue libre."
+        : "El turno volverá a estar agendado y permitirá editar sus datos.",
+    cancel:
+      "El turno queda en la agenda como cancelado y libera su lugar. Un administrador puede volver a agendarlo.",
+    delete:
+      "Se eliminará el turno con sus servicios, descuentos y recargos. Esta acción no se puede deshacer.",
   };
-  const doneMessages = {
-    complete: "Turno completado",
-    reopen: "Turno agendado de nuevo",
-    delete: "Turno eliminado",
-  };
-  const mutation = useMutation<unknown, ServerError, number>({
+  const mutation = useMutation<unknown, AppointmentError, number>({
     mutationFn: async (id) => {
-      if (action === "delete") {
-        await apiClient.delete(`/api/appointments/${id}`);
-        return;
+      if (action === "delete") return deleteAppointment(id);
+      if (action === "cancel") return cancelAppointment(id, reason);
+      if (action === "reopen" && appointment.state === "CANCELLED") {
+        if (!orgId) throw new Error("Sin organización");
+        return restoreAppointment(orgId, id);
       }
       return (
         await apiClient.post(
@@ -805,7 +1154,7 @@ export function AppointmentActionModal({
       await queryClient.invalidateQueries({
         queryKey: ["appointments", session.data?.orgId],
       });
-      toast.success(doneMessages[action]);
+      toast.success(style.done);
       onClose();
     },
   });
@@ -815,25 +1164,46 @@ export function AppointmentActionModal({
       onClose={onClose}
       mutation={mutation}
       data={appointment.id}
-      title={titles[action]}
-      description={titles[action]}
-      buttonText={titles[action]}
-      type={action === "delete" ? "danger" : "success"}
+      title={style.title}
+      description={descriptions[action]}
+      buttonText={style.title}
+      cancelText={action === "cancel" ? "Volver" : undefined}
+      icon={style.icon}
+      type={style.type}
     >
-      <div className="space-y-4">
-        <p>
-          <strong>{appointment.petName}</strong> ·{" "}
-          {appointmentDate(appointment.datetime)}
-        </p>
-        <p>
-          {action === "delete"
-            ? "Se eliminará el turno con sus servicios, descuentos y recargos. Esta acción no se puede deshacer."
-            : action === "reopen"
-              ? "El turno volverá a estar agendado y permitirá editar sus datos."
-              : "El turno quedará completado y no podrá editarse sin volver a agendarlo."}
-        </p>
+      <div className="flex flex-col gap-4">
+        <ModalSummary
+          title={appointment.petName}
+          detail={appointment.clientName}
+          aside={`${format(new Date(appointment.datetime), "HH:mm")} a ${format(new Date(appointment.endsAt), "HH:mm")}`}
+          asideDetail={new Date(appointment.datetime).toLocaleDateString(
+            "es-AR",
+            { weekday: "long", day: "numeric", month: "long" },
+          )}
+        >
+          {action === "complete" ? (
+            <>
+              <span>Total a cobrar</span>
+              <strong className="text-success-ink text-lg tabular-nums">
+                {money(appointment.netPrice)}
+              </strong>
+            </>
+          ) : null}
+        </ModalSummary>
+        <p className="text-balance">{descriptions[action]}</p>
+        {action === "cancel" ? (
+          <label className="text-base-content flex flex-col gap-2 text-left text-sm font-medium">
+            Motivo (opcional)
+            <Textarea
+              value={reason}
+              maxLength={150}
+              placeholder="Por ejemplo: el cliente avisó que no puede venir"
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+        ) : null}
         {action === "complete" ? (
-          <label className="flex flex-col gap-2 text-left text-sm">
+          <label className="text-base-content flex flex-col gap-2 text-left text-sm font-medium">
             Forma de pago
             <SelectInput
               aria-label="Forma de pago"

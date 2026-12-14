@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
+import type { LucideIcon } from "lucide-react";
 
 import { ErrorAlert, LoadableButton } from "@/components/forms";
 import {
@@ -16,7 +17,6 @@ import {
 } from "@/components/shadcn/dialog";
 import { cn } from "@/lib/cn";
 import { getErrorMessage } from "@/lib/query";
-import type { ServerError } from "@/lib/types";
 
 export type ModalProps = {
   children: ReactNode;
@@ -25,6 +25,8 @@ export type ModalProps = {
   contentClassName?: string;
   description?: ReactNode;
   footer?: ReactNode;
+  /** Centered above the title; the header centers with it. */
+  icon?: ReactNode;
   isOpen: boolean;
   locked?: boolean;
   onClose?: () => void;
@@ -39,6 +41,7 @@ export function Modal({
   contentClassName,
   description,
   footer,
+  icon,
   isOpen,
   locked = false,
   onClose,
@@ -66,8 +69,13 @@ export function Modal({
         showXButton={Boolean(onClose)}
         type={type}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+        <DialogHeader
+          className={cn(
+            icon && "items-center gap-3 text-center sm:text-center",
+          )}
+        >
+          {icon}
+          <DialogTitle className={cn(icon && "pr-0")}>{title}</DialogTitle>
           <DialogDescription className="sr-only">
             {description ?? title}
           </DialogDescription>
@@ -76,6 +84,48 @@ export function Modal({
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The record an alert modal acts on: name, detail and an optional right side. */
+export function ModalSummary({
+  aside,
+  asideDetail,
+  children,
+  detail,
+  title,
+}: {
+  aside?: ReactNode;
+  asideDetail?: ReactNode;
+  /** Extra row under the summary, separated by a dashed line. */
+  children?: ReactNode;
+  detail?: ReactNode;
+  title: ReactNode;
+}) {
+  return (
+    <div className="border-base-300 bg-base-200/60 rounded-box border text-left">
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-base-content truncate font-bold">{title}</p>
+          {detail ? <p className="truncate text-xs">{detail}</p> : null}
+        </div>
+        {aside ? (
+          <div className="shrink-0 text-right">
+            <p className="text-base-content font-semibold tabular-nums">
+              {aside}
+            </p>
+            {asideDetail ? (
+              <p className="text-xs first-letter:uppercase">{asideDetail}</p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      {children ? (
+        <div className="border-base-300 flex items-center justify-between gap-3 border-t border-dashed px-4 py-2.5">
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -93,23 +143,39 @@ export function DeleteModal({
   );
 }
 
+// Success and warning use their ink step: white text on the base colors does
+// not reach 4.5:1.
 const buttonClasses = {
   danger: "btn-error text-error-content",
   default: "btn-primary",
   info: "btn-info text-info-content",
-  success: "btn-success text-success-content",
-  warning: "btn-warning text-warning-content",
+  success:
+    "border-success-ink bg-success-ink text-success-content hover:bg-success-ink/90",
+  warning:
+    "border-warning-ink bg-warning-ink text-warning-content hover:bg-warning-ink/90",
+} satisfies Record<DialogTypes, string>;
+
+const iconTones = {
+  danger: "bg-error/10 text-error-ink ring-error/5",
+  default: "bg-primary/15 text-primary-ink ring-primary/5",
+  info: "bg-info/15 text-info-ink ring-info/5",
+  success: "bg-success/15 text-success-ink ring-success/5",
+  warning: "bg-warning/15 text-warning-ink ring-warning/5",
 } satisfies Record<DialogTypes, string>;
 
 type AlertWithMutationModalProps<T> = {
   buttonText: string;
+  /** Label of the dismiss button; change it when "Cancelar" is ambiguous. */
+  cancelText?: string;
   children?: ReactNode;
   className?: string;
   data: T;
   description: ReactNode;
   disabled?: boolean;
+  icon?: LucideIcon;
   isOpen: boolean;
-  mutation: UseMutationResult<unknown, ServerError, T, unknown>;
+  // Any error: getErrorMessage reads API errors and client-side rule errors alike.
+  mutation: UseMutationResult<unknown, Error, T, unknown>;
   onClose: () => void;
   title: string;
   type?: DialogTypes;
@@ -117,11 +183,13 @@ type AlertWithMutationModalProps<T> = {
 
 export function AlertWithMutationModal<T>({
   buttonText,
+  cancelText = "Cancelar",
   children,
   className,
   data,
   description,
   disabled,
+  icon: Icon,
   isOpen,
   mutation,
   onClose,
@@ -137,6 +205,19 @@ export function AlertWithMutationModal<T>({
     <DeleteModal
       className={className}
       description={description}
+      icon={
+        Icon ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-14 items-center justify-center rounded-full ring-8",
+              iconTones[type],
+            )}
+          >
+            <Icon className="size-7" />
+          </span>
+        ) : undefined
+      }
       isOpen={isOpen}
       locked={mutation.isPending}
       onClose={handleClose}
@@ -150,7 +231,7 @@ export function AlertWithMutationModal<T>({
             onClick={handleClose}
             type="button"
           >
-            Cancelar
+            {cancelText}
           </button>
 
           <LoadableButton

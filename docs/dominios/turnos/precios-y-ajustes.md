@@ -8,7 +8,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/Appointment.java
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
 backend_ref: 0f52ed1
-verificado: 2026-11-24
+verificado: 2026-12-11
 ---
 
 # Precios y ajustes de un turno

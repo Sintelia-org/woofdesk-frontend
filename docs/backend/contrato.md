@@ -18,7 +18,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/organization/OrganizationController.java
   - backend:src/main/java/com/peluqueria/turnos/onboarding/OnboardingController.java
 backend_ref: c434710
-verificado: 2026-12-01
+verificado: 2026-12-11
 ---
 
 # Contrato con `woofdesk-backend`
@@ -61,36 +61,36 @@ Backend Spring Boot en `../woofdesk-backend`, branch de referencia `origin/main`
 
 Formato `ProblemDetail` (`type`, `title`, `status`, `detail`) con propiedades extra.
 
-| Status | Cuándo | Extra |
-| --- | --- | --- |
-| 400 | Validación de campos | `errors: { campo: mensaje }`, un mensaje por campo |
-| 400 | JSON o enum ilegible | — |
-| 401 | Credenciales o sesión | Sin body si es la sesión |
-| 404 | No existe o es de otra organización | — |
-| 409 | Conflicto | `code` y datos extra |
-| 422 | Regla de negocio | Solo `detail` |
-| 403 | Organización sin crear | `code: ORGANIZATION_REQUIRED` |
-| 429 | Demasiados intentos de login o de registro | `code`, `retryAfterSeconds` |
+| Status | Cuándo                                     | Extra                                              |
+| ------ | ------------------------------------------ | -------------------------------------------------- |
+| 400    | Validación de campos                       | `errors: { campo: mensaje }`, un mensaje por campo |
+| 400    | JSON o enum ilegible                       | —                                                  |
+| 401    | Credenciales o sesión                      | Sin body si es la sesión                           |
+| 404    | No existe o es de otra organización        | —                                                  |
+| 409    | Conflicto                                  | `code` y datos extra                               |
+| 422    | Regla de negocio                           | Solo `detail`                                      |
+| 403    | Organización sin crear                     | `code: ORGANIZATION_REQUIRED`                      |
+| 429    | Demasiados intentos de login o de registro | `code`, `retryAfterSeconds`                        |
 
 - Los 403 por rol o CSRF, y los 400 por parámetros faltantes, probablemente no son `ProblemDetail` sino el JSON por defecto de Spring **(sin confirmar)**. Leé `code` de forma defensiva.
 - `getErrorMessage` (`src/lib/query.ts`) muestra `errors` de campos, luego `detail`, y oculta los 5xx.
 
 Valores de `code`:
 
-| Code | Status | Extra | Dónde |
-| --- | --- | --- | --- |
-| `DUPLICATE_PHONE` | 409 | `existingClients` | Clientes; se saltea con `?confirmDuplicate=true` |
-| `DUPLICATE_SERVICE_NAME` | 409 | `existingServiceId` | Servicios |
-| `DUPLICATE_EMAIL` | 409 | — | Usuarios y registro; el mail es único entre **todas** las organizaciones |
-| `LAST_ADMIN` | 409 | — | Usuarios |
-| `USER_ALREADY_LINKED` | 409 | `employeeId` | Personal |
-| `APPOINTMENT_MODIFIED` | 409 | `currentVersion` | Turnos, `version` desactualizada |
-| `APPOINTMENT_COMPLETED` | 409 | `state` | Turnos |
-| `APPOINTMENT_NOT_COMPLETED` | 409 | `state` | Turnos, al reabrir |
-| `CONCURRENT_MODIFICATION` | 409 | — | Escritura simultánea |
-| `TOO_MANY_ATTEMPTS` | 429 | `retryAfterSeconds` | Login (5 por mail o 30 por IP en 15 min) y registro (5 por IP por hora) |
-| `ORGANIZATION_REQUIRED` | 403 | — | Todo, salvo `/me`, crear la organización, cambio de contraseña y logout, mientras la organización no está creada |
-| `ORGANIZATION_ALREADY_CREATED` | 409 | — | `POST /api/organization` repetido; los cambios van por PUT |
+| Code                           | Status | Extra               | Dónde                                                                                                            |
+| ------------------------------ | ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `DUPLICATE_PHONE`              | 409    | `existingClients`   | Clientes; se saltea con `?confirmDuplicate=true`                                                                 |
+| `DUPLICATE_SERVICE_NAME`       | 409    | `existingServiceId` | Servicios                                                                                                        |
+| `DUPLICATE_EMAIL`              | 409    | —                   | Usuarios y registro; el mail es único entre **todas** las organizaciones                                         |
+| `LAST_ADMIN`                   | 409    | —                   | Usuarios                                                                                                         |
+| `USER_ALREADY_LINKED`          | 409    | `employeeId`        | Personal                                                                                                         |
+| `APPOINTMENT_MODIFIED`         | 409    | `currentVersion`    | Turnos, `version` desactualizada                                                                                 |
+| `APPOINTMENT_COMPLETED`        | 409    | `state`             | Turnos                                                                                                           |
+| `APPOINTMENT_NOT_COMPLETED`    | 409    | `state`             | Turnos, al reabrir                                                                                               |
+| `CONCURRENT_MODIFICATION`      | 409    | —                   | Escritura simultánea                                                                                             |
+| `TOO_MANY_ATTEMPTS`            | 429    | `retryAfterSeconds` | Login (5 por mail o 30 por IP en 15 min) y registro (5 por IP por hora)                                          |
+| `ORGANIZATION_REQUIRED`        | 403    | —                   | Todo, salvo `/me`, crear la organización, cambio de contraseña y logout, mientras la organización no está creada |
+| `ORGANIZATION_ALREADY_CREATED` | 409    | —                   | `POST /api/organization` repetido; los cambios van por PUT                                                       |
 
 ## Paginación
 
@@ -107,6 +107,10 @@ Mandá siempre el objeto completo. Lo que se omite se trata distinto según la e
 - Mascota: lo omitido se borra, salvo `allergy`, que conserva su valor.
 - Personal: omitir `userId` **desvincula** el usuario.
 - Usuario: omitir `phone` lo borra. La contraseña no va en el PUT.
+
+## Lo que la UI simula sin backend
+
+Horarios de atención, días sin atención, capacidad, duración y fin del turno, personal asignado y el estado cancelado viven en `localStorage` hasta que el backend los implemente (modelo en `propuesta-modelo-agenda.md`; detalle en `docs/dominios/turnos/horarios-y-capacidad.md`). Los payloads a `/api/appointments` no llevan `durationMinutes` ni `employeeIds`: `toApiPayload` los saca.
 
 ## Endpoints que la UI todavía no usa
 

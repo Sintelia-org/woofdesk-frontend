@@ -11,7 +11,20 @@ import {
 import { z } from "zod";
 
 export type CalendarView = "month" | "week" | "day";
-export type CalendarState = { view: CalendarView; date: string };
+export type CalendarState = {
+  view: CalendarView;
+  date: string;
+  /** View the day was opened from, so the day view can offer a way back. */
+  back?: Exclude<CalendarView, "day">;
+};
+export const openCalendarDay = (
+  state: CalendarState,
+  date: string,
+): CalendarState => ({
+  view: "day",
+  date,
+  back: state.view === "day" ? state.back : state.view,
+});
 export const calendarTargetSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time: z

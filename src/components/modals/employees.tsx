@@ -4,7 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Modal, AlertWithMutationModal } from "@/components/modal";
+import {
+  Modal,
+  AlertWithMutationModal,
+  ModalSummary,
+} from "@/components/modal";
+import { PowerIcon, PowerOffIcon } from "lucide-react";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
 import { RecordSelect } from "@/components/record-select";
@@ -204,10 +209,20 @@ export function ToggleEmployeeModal({
       buttonText={
         employee.active ? "Desactivar empleado" : "Reactivar empleado"
       }
+      icon={employee.active ? PowerOffIcon : PowerIcon}
       type={employee.active ? "warning" : "success"}
     >
-      ¿Querés {employee.active ? "desactivar" : "reactivar"} a{" "}
-      <strong>{employee.name}</strong>?
+      <div className="flex flex-col gap-4">
+        <ModalSummary
+          title={employee.name}
+          detail={roleLabels[employee.role] ?? employee.role}
+        />
+        <p className="text-balance">
+          {employee.active
+            ? "Deja de estar activo en el equipo. Podés reactivarlo cuando quieras."
+            : "Vuelve a estar activo en el equipo."}
+        </p>
+      </div>
     </AlertWithMutationModal>
   );
 }

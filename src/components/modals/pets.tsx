@@ -20,6 +20,8 @@ import {
   UserRoundIcon,
   VenusIcon,
   WeightIcon,
+  PowerIcon,
+  PowerOffIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -30,7 +32,11 @@ import {
   DetailTitle,
 } from "@/components/detail";
 import { toast } from "sonner";
-import { Modal, AlertWithMutationModal } from "@/components/modal";
+import {
+  Modal,
+  AlertWithMutationModal,
+  ModalSummary,
+} from "@/components/modal";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
 import { Textarea } from "@/components/shadcn/textarea";
@@ -346,10 +352,20 @@ export function TogglePetModal({
       title={pet.active ? "Desactivar mascota" : "Reactivar mascota"}
       description="Cambiar el estado de la mascota"
       buttonText={pet.active ? "Desactivar mascota" : "Reactivar mascota"}
+      icon={pet.active ? PowerOffIcon : PowerIcon}
       type={pet.active ? "warning" : "success"}
     >
-      ¿Querés {pet.active ? "desactivar" : "reactivar"} a{" "}
-      <strong>{pet.name}</strong>? Su historial se conserva.
+      <div className="flex flex-col gap-4">
+        <ModalSummary
+          title={pet.name}
+          detail={[pet.breedName, pet.clientName].filter(Boolean).join(" · ")}
+        />
+        <p className="text-balance">
+          {pet.active
+            ? "Deja de estar activa, pero su historial se conserva. Podés reactivarla cuando quieras."
+            : "Vuelve a estar activa. Su historial se conserva."}
+        </p>
+      </div>
     </AlertWithMutationModal>
   );
 }

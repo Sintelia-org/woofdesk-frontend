@@ -48,10 +48,13 @@
      existing font-mono usages unchanged. */
   --font-mono-ui:
     var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* Darker steps for text on primary/info tints and for chart marks: the base
-     primary does not reach the required contrast on base-100. */
+  /* Darker steps for text on primary/info/state tints and for chart marks: the
+     base colors do not reach the required contrast on base-100. */
   --color-primary-ink: #9a3f22;
   --color-info-ink: #3f5a66;
+  --color-warning-ink: #8a5a1c;
+  --color-success-ink: #46603c;
+  --color-error-ink: #b42318;
   --color-chart-bar: #d0663f;
   --color-chart-scheduled: #c9a77f;
   /* Tongue of the login dog; no theme color is pink enough. */
@@ -194,6 +197,16 @@
         var(--awning-soft) 0 calc(var(--awning-stripe) * 2)
       )
       0 0 / 100% var(--awning-band, 18px) no-repeat;
+}
+
+/* Hours without service in the calendar: thin diagonal hatching over cream. */
+@utility closed-hatch {
+  background-color: color-mix(in oklab, var(--color-base-200) 80%, white);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--color-secondary) 35%, transparent) 0 1px,
+    transparent 1px 8px
+  );
 }
 
 /* Bath bubble: a faint ring with a highlight. */

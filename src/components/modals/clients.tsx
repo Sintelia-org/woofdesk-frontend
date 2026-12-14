@@ -4,7 +4,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Modal, AlertWithMutationModal } from "@/components/modal";
+import {
+  Modal,
+  AlertWithMutationModal,
+  ModalSummary,
+} from "@/components/modal";
+import { PowerIcon, PowerOffIcon } from "lucide-react";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
 import { Textarea } from "@/components/shadcn/textarea";
@@ -181,12 +186,17 @@ export function ToggleClientModal({
       title={client.active ? "Desactivar cliente" : "Reactivar cliente"}
       description="Cambiar el estado del cliente"
       buttonText={client.active ? "Desactivar cliente" : "Reactivar cliente"}
+      icon={client.active ? PowerOffIcon : PowerIcon}
       type={client.active ? "warning" : "success"}
     >
-      <span className="text-base">
-        ¿Querés {client.active ? "desactivar" : "reactivar"} a{" "}
-        <strong>{client.name}</strong>? Su historial se conserva.
-      </span>
+      <div className="flex flex-col gap-4">
+        <ModalSummary title={client.name} detail={client.phone} />
+        <p className="text-balance">
+          {client.active
+            ? "Deja de estar activo, pero su historial se conserva. Podés reactivarlo cuando quieras."
+            : "Vuelve a estar activo. Su historial se conserva."}
+        </p>
+      </div>
     </AlertWithMutationModal>
   );
 }

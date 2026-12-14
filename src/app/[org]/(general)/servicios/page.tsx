@@ -14,6 +14,7 @@ import { getServices } from "@/features/services/requests";
 import type { Service } from "@/features/services/schemas";
 import { useSession } from "@/features/session/session.client";
 import type { ServerError } from "@/lib/types";
+import { InfoNote } from "@/components/banner";
 export default function ServicesPage() {
   const session = useSession();
   const [filter, setFilter] = useState("");
@@ -51,9 +52,10 @@ export default function ServicesPage() {
         onChange={setFilter}
         placeholder="Buscar servicio…"
       />
-      <p className="text-base-content/70 shrink-0 text-xs">
+      <InfoNote className="max-w-3xl">
         El precio de cada servicio se define al agendar el turno.
-      </p>
+      </InfoNote>
+
       {servicesQuery.isPending ? (
         <CardsSkeleton
           count={6}

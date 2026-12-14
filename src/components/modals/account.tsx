@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Modal, AlertWithMutationModal } from "@/components/modal";
@@ -155,10 +156,13 @@ export function LogoutAllModal({
       title="Cerrar todas las sesiones"
       description="Cerrar las sesiones en todos tus dispositivos"
       buttonText="Cerrar todas las sesiones"
+      icon={LogOutIcon}
       type="warning"
     >
-      Se cerrará también la sesión de este dispositivo. Vas a necesitar volver a
-      iniciar sesión.
+      <p className="text-balance">
+        Se cerrará también la sesión de este dispositivo. Vas a necesitar volver
+        a iniciar sesión.
+      </p>
     </AlertWithMutationModal>
   );
 }
