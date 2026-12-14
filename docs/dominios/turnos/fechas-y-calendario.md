@@ -9,16 +9,16 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
   - backend:src/main/java/com/peluqueria/turnos/organization/Organization.java
 backend_ref: c434710
-verificado: 2026-11-27
+verificado: 2026-12-11
 ---
 
 # Fechas, zonas horarias y calendario
 
-## Un turno es solo una hora de inicio
+## Inicio, duración y fin
 
-- El backend guarda únicamente el instante de inicio. **No hay duración, hora de fin ni peluquero asignado.**
-- En el calendario, el alto de un bloque **no** representa la duración. No lo sugieras en textos ni en el diseño.
-- La "Salida" de las tarjetas del Resumen sale de una duración de ejemplo fija (ver `docs/dominios/resumen.md`).
+- El backend guarda únicamente el instante de inicio.
+- La duración, la hora de fin (`endsAt`) y el personal se **simulan** en el navegador (ver `docs/dominios/turnos/horarios-y-capacidad.md`).
+- En semana y día, el alto de un bloque **es** la duración. Los turnos superpuestos se reparten el ancho de la columna.
 
 ## Dos zonas horarias
 
@@ -39,7 +39,9 @@ verificado: 2026-11-27
 - En la vista mensual, soltar en otro día conserva la hora local (hora, minutos y segundos).
 - En semana o día, soltar ajusta a la media hora del casillero (HH:00 o HH:30).
 - Si la hora no existe en la zona del dispositivo (cambio de horario), se rechaza con un aviso.
-- Crear desde una celda vacía precarga esa fecha a las 09:00, o la hora del casillero.
+- Crear desde una celda vacía precarga esa fecha a la hora de apertura (09:00 si no hay horario cargado), o la hora del casillero.
+- Las horas cerradas y los días sin atención se ven rayados y no ofrecen el "+". Soltar ahí un turno se rechaza con un aviso.
+- Al tocar un día (número, "+N turnos más" o cabecera de la semana) se abre la vista Día con un botón "Volver al mes" o "Volver a la semana". La vista de origen vive en el estado de la pantalla, no en la URL: el "atrás" del navegador no la recupera.
 
 ## Fechas sin hora
 

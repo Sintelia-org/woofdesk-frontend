@@ -17,7 +17,7 @@ type RouteSkeletonConfig = {
 
 // One entry per view in src/app/[org]/(general); keep in sync when a view's
 // layout changes so the skeleton matches what replaces it. Settings tabs
-// (personal, usuarios, roles, cuenta) are looked up by their own segment.
+// (personal, usuarios, horarios, roles, cuenta) are looked up by their own segment.
 const routeSkeletons: Record<string, RouteSkeletonConfig> = {
   dashboard: { body: "dashboard", button: true },
   agenda: {
@@ -38,6 +38,10 @@ const routeSkeletons: Record<string, RouteSkeletonConfig> = {
   razas: { body: "table", toolbar: true },
   personal: { body: "table", toolbar: true, filters: 1, button: true },
   usuarios: { body: "table", toolbar: true, filters: 1, button: true },
+  horarios: {
+    body: "cards",
+    cards: { count: 2, className: "max-w-6xl xl:grid-cols-[3fr_2fr]" },
+  },
   roles: {
     body: "cards",
     cards: {

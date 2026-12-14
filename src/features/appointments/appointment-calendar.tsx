@@ -19,6 +19,7 @@ import {
 import { format, getWeek, isSameMonth } from "date-fns";
 import { es } from "date-fns/locale";
 import {
+  ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   GripVerticalIcon,
@@ -30,6 +31,16 @@ import { MonthlyDatePicker } from "@/components/date";
 import { SelectInput } from "@/components/select-input";
 import { Button } from "@/components/shadcn/button";
 import { LoadingSpinner } from "@/components/loading";
+import {
+  daySchedule,
+  minutesOf,
+  rangeStatus,
+  type DaySchedule,
+} from "@/features/schedule/availability";
+import type {
+  ScheduleException,
+  ScheduleSettings,
+} from "@/features/schedule/schemas";
 import { cn } from "@/lib/cn";
 import type { AppointmentSummary } from "./schemas";
 import {
@@ -41,6 +52,7 @@ import {
   calendarSlots,
   calendarTargetSchema,
   calendarTime,
+  openCalendarDay,
   stepCalendar,
   type CalendarState,
   type CalendarTarget,
@@ -50,6 +62,8 @@ type CalendarProps = {
   state: CalendarState;
   onStateChange: (state: CalendarState) => void;
   appointments: AppointmentSummary[];
+  /** Opening hours, closures and capacity; undefined while loading. */
+  schedule?: { settings: ScheduleSettings; exceptions: ScheduleException[] };
   canWrite: boolean;
   pendingId?: number;
   loading: boolean;
@@ -112,20 +126,32 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (
 };
 
 function eventColor(appointment: AppointmentSummary) {
-  return appointment.state === "COMPLETED"
-    ? "border-success/30 bg-success/10"
-    : appointment.maintenance
-      ? "border-info/30 bg-info/10"
-      : "border-primary/35 bg-primary/10";
+  return appointment.state === "CANCELLED"
+    ? "border-base-300 bg-base-200 text-base-content/60"
+    : appointment.state === "COMPLETED"
+      ? "border-success/30 bg-success/10"
+      : appointment.maintenance
+        ? "border-info/30 bg-info/10"
+        : "border-primary/35 bg-primary/10";
 }
+const staffNames = (appointment: AppointmentSummary) =>
+  appointment.employees.map((employee) => employee.name).join(", ");
+
 function CalendarEvent({
   appointment,
   canWrite,
   pendingId,
   onView,
   onEdit,
-}: EventProps & { appointment: AppointmentSummary }) {
+  block = false,
+}: EventProps & {
+  appointment: AppointmentSummary;
+  /** Fills a block as tall as the appointment (week and day views). */
+  block?: boolean;
+}) {
   const writable = canWrite && appointment.state === "SCHEDULED";
+  const cancelled = appointment.state === "CANCELLED";
+  const range = `${calendarTime(appointment.datetime)} a ${calendarTime(appointment.endsAt)}`;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
     useDraggable({
       id: `appointment-${appointment.id}`,
@@ -137,7 +163,8 @@ function CalendarEvent({
       ref={setNodeRef}
       data-appointment-id={appointment.id}
       className={cn(
-        "group/event flex min-w-0 items-center gap-0.5 rounded-md border px-1 py-1 text-xs",
+        "group/event flex min-w-0 gap-0.5 rounded-md border px-1 py-1 text-xs",
+        block ? "h-full items-start overflow-hidden shadow-xs" : "items-center",
         eventColor(appointment),
         isDragging && "opacity-30",
       )}
@@ -159,22 +186,58 @@ function CalendarEvent({
       <button
         type="button"
         onClick={() => onView(appointment.id)}
-        aria-label={`Ver turno de ${appointment.petName}, ${calendarTime(appointment.datetime)}`}
-        title={`${appointment.petName} · ${appointment.clientName}\n${appointment.services.join(", ")}\nInicio: ${calendarTime(appointment.datetime)}`}
-        className="min-w-0 flex-1 rounded-sm px-0.5 text-left"
+        aria-label={`Ver turno de ${appointment.petName}, de ${range}${cancelled ? ", cancelado" : ""}`}
+        title={`${appointment.petName} · ${appointment.clientName}\n${appointment.services.join(", ")}\n${range}${appointment.employees.length ? `\nAtiende: ${staffNames(appointment)}` : ""}`}
+        className={cn(
+          "min-w-0 flex-1 rounded-sm px-0.5 text-left",
+          block && "self-stretch",
+        )}
       >
-        <span className="flex items-center justify-between gap-1">
-          <span className="truncate font-semibold">{appointment.petName}</span>
-          <time
-            dateTime={appointment.datetime}
-            className="shrink-0 text-[10px] tabular-nums"
-          >
-            {calendarTime(appointment.datetime)}
-          </time>
-        </span>
-        <span className="text-base-content/55 block truncate text-[10px]">
-          {appointment.clientName}
-        </span>
+        {block ? (
+          <>
+            <span
+              className={cn(
+                "block truncate font-semibold",
+                cancelled && "line-through",
+              )}
+            >
+              {appointment.petName}
+            </span>
+            <span className="block truncate text-[10px] tabular-nums">
+              {range}
+            </span>
+            <span className="text-base-content/55 block truncate text-[10px]">
+              {appointment.clientName}
+            </span>
+            {appointment.employees.length ? (
+              <span className="text-base-content/70 block truncate text-[10px]">
+                {staffNames(appointment)}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <span className="flex items-center justify-between gap-1">
+              <span
+                className={cn(
+                  "truncate font-semibold",
+                  cancelled && "line-through",
+                )}
+              >
+                {appointment.petName}
+              </span>
+              <time
+                dateTime={appointment.datetime}
+                className="shrink-0 text-[10px] tabular-nums"
+              >
+                {calendarTime(appointment.datetime)}
+              </time>
+            </span>
+            <span className="text-base-content/55 block truncate text-[10px]">
+              {appointment.clientName}
+            </span>
+          </>
+        )}
       </button>
       {appointment.id === pendingId ? (
         <LoadingSpinner
@@ -198,6 +261,7 @@ function CalendarEvent({
 function MonthDay({
   date,
   state,
+  day,
   appointments,
   onStateChange,
   onCreate,
@@ -206,6 +270,7 @@ function MonthDay({
   Pick<CalendarProps, "onStateChange" | "onCreate"> & {
     date: string;
     state: CalendarState;
+    day?: DaySchedule;
     appointments: AppointmentSummary[];
   }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -215,13 +280,16 @@ function MonthDay({
   });
   const today = date === calendarDay(new Date());
   const outside = !isSameMonth(calendarDate(date), calendarDate(state.date));
+  const closed = day?.closed ? day : undefined;
+  const firstBlock = day && !day.closed ? day.blocks[0] : undefined;
   return (
     <div
       ref={setNodeRef}
       data-calendar-date={date}
       className={cn(
         "group/day border-secondary/25 min-h-24 min-w-0 border-r border-b p-1.5 md:min-h-32 md:p-2",
-        outside ? "bg-base-100/70" : "bg-white",
+        closed ? "closed-hatch" : outside ? "bg-base-100/70" : "bg-white",
+        outside && closed && "opacity-60",
         isOver && "bg-primary/15 ring-primary ring-2 ring-inset",
       )}
     >
@@ -229,9 +297,9 @@ function MonthDay({
         <button
           type="button"
           aria-label={`Ver día ${date}`}
-          onClick={() => onStateChange({ view: "day", date })}
+          onClick={() => onStateChange(openCalendarDay(state, date))}
           className={cn(
-            "flex size-6 items-center justify-center rounded-sm text-xs tabular-nums",
+            "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs tabular-nums",
             today
               ? "bg-primary text-primary-content font-semibold"
               : outside
@@ -241,18 +309,41 @@ function MonthDay({
         >
           {calendarDate(date).getDate()}
         </button>
-        {eventProps.canWrite ? (
+        {closed ? (
+          <span
+            title={closed.reason}
+            className="text-base-content/60 truncate rounded-sm bg-white/80 px-1 text-[10px] font-medium"
+          >
+            Cerrado
+          </span>
+        ) : eventProps.canWrite ? (
           <button
             type="button"
             aria-label={`Agregar turno el ${date}`}
             disabled={eventProps.pendingId !== undefined}
-            onClick={() => onCreate(date + "T09:00")}
+            onClick={() =>
+              onCreate(
+                date + "T" + (day && !day.closed ? day.opensAt : "09:00"),
+              )
+            }
             className="text-base-content/45 hover:text-primary hidden rounded-sm p-0.5 md:block"
           >
             <PlusIcon className="size-3.5" />
           </button>
         ) : null}
       </div>
+      {closed?.closure ? (
+        <p className="text-base-content/65 mb-1 hidden truncate text-[10px] md:block">
+          {closed.reason}
+        </p>
+      ) : firstBlock ? (
+        <p
+          className="text-base-content/65 mb-1 hidden truncate text-[10px] md:block"
+          title={firstBlock.reason ?? undefined}
+        >
+          Sin atención {firstBlock.from} a {firstBlock.to}
+        </p>
+      ) : null}
       <div className="hidden space-y-1 md:block">
         {appointments.slice(0, 3).map((appointment) => (
           <CalendarEvent
@@ -265,7 +356,7 @@ function MonthDay({
           <button
             type="button"
             className="text-base-content/60 px-1 text-xs hover:underline"
-            onClick={() => onStateChange({ view: "day", date })}
+            onClick={() => onStateChange(openCalendarDay(state, date))}
           >
             +{appointments.length - 3} turnos más
           </button>
@@ -276,7 +367,7 @@ function MonthDay({
           type="button"
           aria-label={`Ver ${appointments.length} turnos del ${date}`}
           className="bg-primary/15 text-base-content flex rounded-sm px-1.5 py-0.5 text-[10px] font-medium md:hidden"
-          onClick={() => onStateChange({ view: "day", date })}
+          onClick={() => onStateChange(openCalendarDay(state, date))}
         >
           {appointments.length}
         </button>
@@ -288,14 +379,14 @@ function MonthDay({
 function TimeSlot({
   date,
   time,
-  appointments,
+  status,
   onCreate,
   ...eventProps
 }: EventProps &
   Pick<CalendarProps, "onCreate"> & {
     date: string;
     time: string;
-    appointments: AppointmentSummary[];
+    status: "open" | "closed" | "blocked";
   }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `slot-${date}-${time}`,
@@ -307,12 +398,12 @@ function TimeSlot({
       ref={setNodeRef}
       data-calendar-slot={date + "T" + time}
       className={cn(
-        "group/slot border-secondary/25 relative min-h-16 min-w-0 border-r border-b p-1",
+        "group/slot border-secondary/25 relative h-16 min-w-0 border-r border-b",
         time.endsWith("30") && "border-b-dashed",
         isOver ? "bg-primary/15 ring-primary ring-2 ring-inset" : "bg-white",
       )}
     >
-      {eventProps.canWrite ? (
+      {eventProps.canWrite && status === "open" ? (
         <button
           type="button"
           aria-label={`Agregar turno el ${date} a las ${time}`}
@@ -326,37 +417,107 @@ function TimeSlot({
           />
         </button>
       ) : null}
-      <div className="pointer-events-none relative space-y-1 [&>div]:pointer-events-auto">
-        {appointments.map((appointment) => (
-          <CalendarEvent
-            key={appointment.id}
-            appointment={appointment}
-            {...eventProps}
-          />
-        ))}
-      </div>
     </div>
   );
 }
 
+const DAY_MINUTES = 24 * 60;
+/** Vertical position in the timed grid: each half-hour row is 4rem tall. */
+const rowRem = (minutes: number) => `${(minutes / 30) * 4}rem`;
+const minutesInDay = (datetime: string) => {
+  const date = new Date(datetime);
+  return date.getHours() * 60 + date.getMinutes();
+};
+
+/**
+ * Places a day's appointments in side-by-side lanes: overlapping appointments
+ * share the column width, the way a salon with several tables works.
+ */
+function layoutDay(appointments: AppointmentSummary[]) {
+  const sorted = appointments
+    .map((appointment) => {
+      const start = minutesInDay(appointment.datetime);
+      return {
+        appointment,
+        start,
+        end: Math.min(start + appointment.durationMinutes, DAY_MINUTES),
+      };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+  const placed: ((typeof sorted)[number] & { lane: number; lanes: number })[] =
+    [];
+  let cluster: ((typeof sorted)[number] & { lane: number })[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    for (const item of cluster)
+      placed.push({ ...item, lanes: laneEnds.length });
+    cluster = [];
+    laneEnds = [];
+    clusterEnd = -1;
+  };
+  for (const item of sorted) {
+    if (cluster.length && item.start >= clusterEnd) flush();
+    let lane = laneEnds.findIndex((end) => end <= item.start);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(item.end);
+    } else laneEnds[lane] = item.end;
+    cluster.push({ ...item, lane });
+    clusterEnd = Math.max(clusterEnd, item.end);
+  }
+  flush();
+  return placed;
+}
+
+/** Stretches of a day without service, drawn over the grid. */
+function closedBands(day: DaySchedule) {
+  if (day.closed) return [{ from: 0, to: DAY_MINUTES, label: day.reason }];
+  const opens = minutesOf(day.opensAt);
+  const closes = minutesOf(day.closesAt);
+  return [
+    { from: 0, to: opens, label: null },
+    { from: closes, to: DAY_MINUTES, label: null },
+    ...day.blocks.map((block) => ({
+      from: minutesOf(block.from),
+      to: minutesOf(block.to),
+      label: `${block.from} a ${block.to} · ${block.reason ?? "Sin atención"}`,
+    })),
+  ].filter((band) => band.to > band.from);
+}
+
 function TimedCalendar({
   state,
+  schedule,
   appointments,
   onStateChange,
   ...eventProps
 }: EventProps &
-  Pick<CalendarProps, "onCreate" | "onStateChange"> & {
+  Pick<CalendarProps, "onCreate" | "onStateChange" | "schedule"> & {
     state: CalendarState;
     appointments: AppointmentSummary[];
   }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const days = calendarDays(state);
+  const schedules = new Map(
+    days.map((date) => [
+      date,
+      schedule
+        ? daySchedule(date, schedule.settings, schedule.exceptions)
+        : undefined,
+    ]),
+  );
+  // Opens scrolled to the first appointment, or else to the opening time.
   const firstHour = useRef(
     appointments.length
       ? Math.min(
           ...appointments.map((item) => new Date(item.datetime).getHours()),
         )
-      : 8,
+      : Math.min(
+          ...[...schedules.values()].map((day) =>
+            day && !day.closed ? Number(day.opensAt.slice(0, 2)) : 8,
+          ),
+        ),
   );
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -366,18 +527,12 @@ function TimedCalendar({
     );
     if (scroller && target) scroller.scrollTop = target.offsetTop - 56;
   }, []);
-  const grouped = new Map<string, AppointmentSummary[]>();
+  const byDay = new Map<string, AppointmentSummary[]>();
   for (const item of appointments) {
-    const date = new Date(item.datetime);
-    const slot =
-      calendarDay(date) +
-      "T" +
-      String(date.getHours()).padStart(2, "0") +
-      ":" +
-      (date.getMinutes() < 30 ? "00" : "30");
-    const group = grouped.get(slot) ?? [];
+    const date = calendarDay(new Date(item.datetime));
+    const group = byDay.get(date) ?? [];
     group.push(item);
-    grouped.set(slot, group);
+    byDay.set(date, group);
   }
   return (
     <div
@@ -396,51 +551,118 @@ function TimedCalendar({
         <div className="bg-base-100 border-secondary/30 text-base-content/45 sticky top-0 z-20 flex h-14 items-center justify-center border-r border-b text-[10px]">
           24 h
         </div>
-        {days.map((date) => (
-          <button
-            type="button"
-            key={date}
-            onClick={() => onStateChange({ view: "day", date })}
-            aria-label={`Ver día ${date}`}
-            className="bg-base-100 border-secondary/30 sticky top-0 z-20 flex h-14 items-center justify-center gap-2 border-r border-b text-sm"
-          >
-            <span className="text-base-content/60 capitalize">
-              {format(
-                calendarDate(date),
-                state.view === "day" ? "EEEE" : "EEE",
-                { locale: es },
-              )}
-            </span>
-            <span
-              className={cn(
-                "flex size-7 items-center justify-center rounded-full font-semibold",
-                date === calendarDay(new Date()) &&
-                  "bg-primary text-primary-content",
-              )}
+        {days.map((date) => {
+          const day = schedules.get(date);
+          return (
+            <button
+              type="button"
+              key={date}
+              onClick={() => onStateChange(openCalendarDay(state, date))}
+              aria-label={`Ver día ${date}${day?.closed ? `, cerrado: ${day.reason}` : ""}`}
+              className="bg-base-100 border-secondary/30 sticky top-0 z-20 flex h-14 items-center justify-center gap-2 border-r border-b text-sm"
             >
-              {calendarDate(date).getDate()}
-            </span>
-          </button>
-        ))}
+              <span className="text-base-content/60 capitalize">
+                {format(
+                  calendarDate(date),
+                  state.view === "day" ? "EEEE" : "EEE",
+                  { locale: es },
+                )}
+              </span>
+              <span
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full font-semibold",
+                  date === calendarDay(new Date()) &&
+                    "bg-primary text-primary-content",
+                )}
+              >
+                {calendarDate(date).getDate()}
+              </span>
+              {day?.closed ? (
+                <span className="text-base-content/55 text-[10px] font-medium">
+                  Cerrado
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
         {calendarSlots.map((time) => (
           <Fragment key={time}>
             <div
               data-hour={time}
-              className="bg-base-100/50 border-secondary/25 text-base-content/50 min-h-16 border-r border-b px-1 pt-2 text-center text-[10px] tabular-nums"
+              className="bg-base-100/50 border-secondary/25 text-base-content/50 h-16 border-r border-b px-1 pt-2 text-center text-[10px] tabular-nums"
             >
               {time}
             </div>
-            {days.map((date) => (
-              <TimeSlot
-                key={date + time}
-                date={date}
-                time={time}
-                appointments={grouped.get(date + "T" + time) ?? []}
-                {...eventProps}
-              />
-            ))}
+            {days.map((date) => {
+              const day = schedules.get(date);
+              const from = minutesOf(time);
+              return (
+                <TimeSlot
+                  key={date + time}
+                  date={date}
+                  time={time}
+                  status={day ? rangeStatus(day, from, from + 30) : "open"}
+                  {...eventProps}
+                />
+              );
+            })}
           </Fragment>
         ))}
+        {/* One layer per day, out of the grid flow: closed hours and appointments
+            as tall as their duration. */}
+        {days.map((date, index) => {
+          const day = schedules.get(date);
+          return (
+            <div
+              key={date}
+              className="pointer-events-none absolute bottom-0 z-10"
+              style={{
+                top: "3.5rem",
+                left: `calc(3.5rem + (100% - 3.5rem) * ${index} / ${days.length})`,
+                width: `calc((100% - 3.5rem) / ${days.length})`,
+              }}
+            >
+              {day
+                ? closedBands(day).map((band) => (
+                    <div
+                      key={band.from}
+                      className="closed-hatch border-secondary/20 absolute inset-x-0 border-y"
+                      style={{
+                        top: rowRem(band.from),
+                        height: rowRem(band.to - band.from),
+                      }}
+                    >
+                      {band.label ? (
+                        <span className="text-base-content/70 sticky top-16 m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-sm bg-white/85 px-1.5 py-0.5 text-[10px] font-medium">
+                          {band.label}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))
+                : null}
+              {layoutDay(byDay.get(date) ?? []).map(
+                ({ appointment, start, end, lane, lanes }) => (
+                  <div
+                    key={appointment.id}
+                    className="pointer-events-auto absolute p-0.5"
+                    style={{
+                      top: rowRem(start),
+                      height: rowRem(Math.max(end - start, 20)),
+                      left: `${(lane / lanes) * 100}%`,
+                      width: `${100 / lanes}%`,
+                    }}
+                  >
+                    <CalendarEvent
+                      block
+                      appointment={appointment}
+                      {...eventProps}
+                    />
+                  </div>
+                ),
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -450,6 +672,7 @@ export function AppointmentCalendar({
   state,
   onStateChange,
   appointments,
+  schedule,
   canWrite,
   pendingId,
   loading,
@@ -491,7 +714,7 @@ export function AppointmentCalendar({
       aria-label="Calendario de turnos"
       className="border-secondary/35 bg-base-100 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border shadow-sm"
     >
-      <header className="border-secondary/30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b p-3 sm:p-4">
+      <header className="bg-neutral text-neutral-content flex shrink-0 flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
         <div className="flex min-w-0 items-center gap-3">
           <div
             aria-hidden="true"
@@ -510,20 +733,33 @@ export function AppointmentCalendar({
                 {dateTitle}
               </h2>
               {state.view !== "day" ? (
-                <span className="border-secondary/40 rounded border bg-white px-1.5 text-[10px]">
+                <span className="border-secondary/25 bg-base-100/10 rounded border px-1.5 text-[10px]">
                   Semana{" "}
                   {getWeek(calendarDate(state.date), { weekStartsOn: 1 })}
                 </span>
               ) : null}
             </div>
-            <p className="text-base-content/55 mt-0.5 text-xs">
+            <p className="text-neutral-content/70 mt-0.5 text-xs">
               {state.view === "day"
                 ? format(calendarDate(state.date), "EEEE", { locale: es })
                 : `${format(calendarDate(range.from), "d MMM", { locale: es })} – ${format(calendarDate(range.to), "d MMM yyyy", { locale: es })}`}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="text-base-content flex flex-wrap items-center gap-2">
+          {state.view === "day" && state.back ? (
+            <button
+              type="button"
+              className="border-secondary/40 hover:bg-secondary/10 flex h-8 items-center gap-1.5 rounded-sm border bg-white px-2.5 text-xs font-medium disabled:opacity-40"
+              disabled={pendingId !== undefined}
+              onClick={() =>
+                onStateChange({ view: state.back ?? "month", date: state.date })
+              }
+            >
+              <ArrowLeftIcon aria-hidden="true" className="size-4" />
+              {state.back === "week" ? "Volver a la semana" : "Volver al mes"}
+            </button>
+          ) : null}
           <div className="border-secondary/40 flex overflow-hidden rounded-sm border bg-white">
             <button
               type="button"
@@ -573,8 +809,10 @@ export function AppointmentCalendar({
               { value: "day", label: "Día" },
             ]}
             onValueChange={(view) => {
-              if (view === "day" || view === "week" || view === "month")
-                onStateChange({ ...state, view });
+              if (view === "week" || view === "month")
+                onStateChange({ view, date: state.date });
+              else if (view === "day")
+                onStateChange(openCalendarDay(state, state.date));
             }}
           />
           {canWrite ? (
@@ -658,6 +896,15 @@ export function AppointmentCalendar({
                   key={date}
                   date={date}
                   state={state}
+                  day={
+                    schedule
+                      ? daySchedule(
+                          date,
+                          schedule.settings,
+                          schedule.exceptions,
+                        )
+                      : undefined
+                  }
                   appointments={grouped.get(date) ?? []}
                   onStateChange={onStateChange}
                   onCreate={onCreate}
@@ -670,6 +917,7 @@ export function AppointmentCalendar({
           <TimedCalendar
             key={state.view + state.date}
             state={state}
+            schedule={schedule}
             appointments={appointments}
             onStateChange={onStateChange}
             onCreate={onCreate}
@@ -685,7 +933,8 @@ export function AppointmentCalendar({
               )}
             >
               <p className="font-semibold">
-                {active.petName}, {calendarTime(active.datetime)}
+                {active.petName}, {calendarTime(active.datetime)} a{" "}
+                {calendarTime(active.endsAt)}
               </p>
               <p className="text-base-content/60">{active.clientName}</p>
             </div>
@@ -706,6 +955,14 @@ export function AppointmentCalendar({
             <span className="bg-success size-1.5 rounded-full" />
             Completado
           </span>
+          <span className="flex items-center gap-1">
+            <span className="bg-base-300 size-1.5 rounded-full" />
+            Cancelado
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="closed-hatch border-secondary/40 size-2.5 rounded-xs border" />
+            Sin atención
+          </span>
           {!appointments.length && !loading && !error ? (
             <span className="flex items-center gap-1">
               <SearchXIcon className="size-3" />
@@ -714,7 +971,10 @@ export function AppointmentCalendar({
           ) : null}
         </div>
         <span>
-          Horarios de este dispositivo. Cada turno muestra su hora de inicio.
+          Horarios de este dispositivo. El alto de cada turno es su duración
+          {schedule
+            ? `; se atienden hasta ${schedule.settings.capacity} ${schedule.settings.capacity === 1 ? "perro" : "perros"} a la vez.`
+            : "."}
         </span>
       </footer>
     </section>

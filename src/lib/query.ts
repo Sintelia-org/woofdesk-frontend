@@ -14,8 +14,12 @@ export function isNetworkError(error: unknown) {
       error.code === "ECONNABORTED")
   );
 }
+/** A rule the client checks itself; its message is already written for the person. */
+export class UserFacingError extends Error {}
+
 export function getErrorMessage(error: unknown, fallback = "Ocurrió un error") {
   if (!error) return fallback;
+  if (error instanceof UserFacingError) return error.message;
   if (error instanceof ZodError)
     return "La respuesta del servidor no tiene el formato esperado.";
   if (axios.isAxiosError<ApiErrorBody>(error)) {

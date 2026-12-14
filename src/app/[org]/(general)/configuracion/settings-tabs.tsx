@@ -1,5 +1,6 @@
 "use client";
 import {
+  CalendarClockIcon,
   KeyRoundIcon,
   PawPrintIcon,
   ShieldCheckIcon,
@@ -29,6 +30,13 @@ const settingsTabs = [
     label: "Usuarios",
     caption: "Quién entra al sistema",
     icon: UserRoundIcon,
+    adminOnly: true,
+  },
+  {
+    segment: "horarios",
+    label: "Horarios",
+    caption: "Días, horas y capacidad",
+    icon: CalendarClockIcon,
     adminOnly: true,
   },
   {

@@ -2,7 +2,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   addDays,
-  addMinutes,
   eachDayOfInterval,
   endOfMonth,
   format,
@@ -43,7 +42,10 @@ import { MonthlyDatePicker } from "@/components/date";
 import { ChartSkeleton, ListSkeleton } from "@/components/skeletons";
 import { calendarDay } from "@/features/appointments/calendar";
 import { getAppointments } from "@/features/appointments/requests";
-import type { AppointmentSummary } from "@/features/appointments/schemas";
+import {
+  stateLabels,
+  type AppointmentSummary,
+} from "@/features/appointments/schemas";
 import { getPet } from "@/features/pets/requests";
 import { useSession } from "@/features/session/session.client";
 import type { OnboardingStatus } from "@/features/session/session.common";
@@ -121,11 +123,6 @@ function MetricCard({
     </AppearArticle>
   );
 }
-
-const stateLabels: Record<AppointmentSummary["state"], string> = {
-  SCHEDULED: "Agendado",
-  COMPLETED: "Completado",
-};
 
 function relativeDay(start: Date, now: Date) {
   if (isSameDay(start, now)) return "Hoy";
@@ -314,10 +311,7 @@ function UpcomingAppointmentModal({
   onClose: () => void;
 }) {
   const start = new Date(appointment.datetime);
-  const end = addMinutes(
-    start,
-    dashboardExampleData.appointmentDurationMinutes,
-  );
+  const end = new Date(appointment.endsAt);
   const isToday = isSameDay(start, now);
   const shortDay = format(start, "EEE d MMM", { locale: es });
   const dayLabel = isToday
@@ -499,7 +493,10 @@ export function DashboardPage() {
     localDate(new Date(item.datetime)).startsWith(month),
   );
   const completed = monthRecords.filter((item) => item.state === "COMPLETED");
-  const scheduledCount = monthRecords.length - completed.length;
+  // Cancelled appointments count neither as done nor as still to come.
+  const scheduledCount = monthRecords.filter(
+    (item) => item.state === "SCHEDULED",
+  ).length;
   const servicesIncome = completed.reduce(
     (sum, item) => sum + item.netPrice,
     0,
@@ -524,7 +521,7 @@ export function DashboardPage() {
       day: day.getDate(),
       income: done.reduce((sum, item) => sum + item.netPrice, 0),
       completed: done.length,
-      scheduled: items.length - done.length,
+      scheduled: items.filter((item) => item.state === "SCHEDULED").length,
       isToday: date === today,
     };
   });

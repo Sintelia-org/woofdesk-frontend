@@ -22,7 +22,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/security/OrganizationRequiredInterceptor.java
   - backend:src/main/resources/db/migration/V7__self_service_onboarding.sql
 backend_ref: c434710
-verificado: 2026-12-02
+verificado: 2026-12-11
 ---
 
 # Registro y onboarding

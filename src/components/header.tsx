@@ -44,7 +44,7 @@ export function SectionHeader({
           ) : null}
         </div>
         {description ? (
-          <p className="text-base-content/70 mt-1 max-w-2xl text-sm">
+          <p className="text-base-content/70 mt-1 max-w-7xl text-sm text-balance">
             {description}
           </p>
         ) : null}

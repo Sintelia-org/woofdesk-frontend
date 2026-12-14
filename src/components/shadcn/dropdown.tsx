@@ -19,6 +19,9 @@ function DropdownTrigger({
   );
 }
 
+// Unstyled trigger for action menus; DropdownTrigger looks like a select.
+const DropdownButton = DropdownMenuPrimitive.Trigger;
+
 const DropdownGroup = DropdownMenuPrimitive.Group;
 
 const DropdownPortal = DropdownMenuPrimitive.Portal;
@@ -193,6 +196,7 @@ DropdownShortcut.displayName = "DropdownMenuShortcut";
 export {
   Dropdown,
   DropdownTrigger,
+  DropdownButton,
   DropdownContent,
   DropdownItem,
   DropdownCheckboxItem,

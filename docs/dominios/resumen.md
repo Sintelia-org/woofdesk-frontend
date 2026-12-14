@@ -5,7 +5,7 @@ fuentes:
   - src/features/dashboard/example-data.ts
   - src/components/date.tsx
   - src/features/session/session.common.ts
-verificado: 2026-12-01
+verificado: 2026-12-11
 ---
 
 # Resumen (dashboard)
@@ -14,16 +14,18 @@ verificado: 2026-12-01
 
 El backend no tiene endpoints de ventas, caja, reportes, horas trabajadas ni recordatorios. Se decidió mostrar datos de ejemplo fijos hasta que existan. **No inventes endpoints para estos datos.**
 
-| Dato | Origen |
-| --- | --- |
-| Turnos del mes (completados y programados) | Real: turnos del mes elegido |
-| Ganancia de turnos | Real: suma de `netPrice` de los completados |
-| Días con turnos | Real |
-| Gráfico diario (ganancia, completados, programados) | Real |
-| Ganancia por ventas y cantidad de ventas | **Ejemplo fijo** (`example-data.ts`) |
-| Horas trabajadas | **Ejemplo fijo** |
-| Hora de salida de los próximos turnos (en "Ver detalles") | **Ejemplo fijo**: inicio + 90 minutos |
-| Botón "Enviar recordatorio" (campana de cada fila y botón del detalle) | Deshabilitado ("Próximamente") |
+| Dato                                                                   | Origen                                                                                                         |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Turnos del mes (completados y programados)                             | Real: turnos del mes elegido                                                                                   |
+| Ganancia de turnos                                                     | Real: suma de `netPrice` de los completados                                                                    |
+| Días con turnos                                                        | Real                                                                                                           |
+| Gráfico diario (ganancia, completados, programados)                    | Real                                                                                                           |
+| Ganancia por ventas y cantidad de ventas                               | **Ejemplo fijo** (`example-data.ts`)                                                                           |
+| Horas trabajadas                                                       | **Ejemplo fijo**                                                                                               |
+| Hora de salida de los próximos turnos (en "Ver detalles")              | `endsAt` del turno: duración **simulada** en el navegador (ver `docs/dominios/turnos/horarios-y-capacidad.md`) |
+| Botón "Enviar recordatorio" (campana de cada fila y botón del detalle) | Deshabilitado ("Próximamente")                                                                                 |
+
+Los turnos cancelados (simulados) no cuentan como completados ni como programados.
 
 ## Fecha elegida
 

@@ -5,7 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Modal, AlertWithMutationModal } from "@/components/modal";
+import {
+  Modal,
+  AlertWithMutationModal,
+  ModalSummary,
+} from "@/components/modal";
+import { PowerIcon, PowerOffIcon } from "lucide-react";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
 import { ErrorAlert } from "@/components/forms";
@@ -216,11 +221,23 @@ export function ToggleUserModal({
       title={user.active ? "Desactivar usuario" : "Reactivar usuario"}
       description="Cambiar el acceso al sistema"
       buttonText={user.active ? "Desactivar usuario" : "Reactivar usuario"}
+      icon={user.active ? PowerOffIcon : PowerIcon}
       type={user.active ? "warning" : "success"}
     >
-      ¿Querés {user.active ? "desactivar" : "reactivar"} a{" "}
-      <strong>{user.name}</strong>? El servidor impide desactivar tu propia
-      cuenta y conservará al menos un administrador activo.
+      <div className="flex flex-col gap-4">
+        <ModalSummary title={user.name} detail={user.email} />
+        <p className="text-balance">
+          {user.active
+            ? "Deja de poder entrar al sistema. Podés reactivarlo cuando quieras."
+            : "Vuelve a poder entrar al sistema."}
+        </p>
+        {user.active ? (
+          <p className="text-xs text-balance">
+            No se puede desactivar tu propia cuenta, y siempre queda al menos un
+            administrador activo.
+          </p>
+        ) : null}
+      </div>
     </AlertWithMutationModal>
   );
 }

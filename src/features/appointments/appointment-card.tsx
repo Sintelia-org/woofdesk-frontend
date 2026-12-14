@@ -1,10 +1,12 @@
 import {
   CalendarClockIcon,
   CircleCheckIcon,
+  CircleXIcon,
   ClockIcon,
   DogIcon,
   RefreshCwIcon,
   ScissorsIcon,
+  UsersRoundIcon,
   WalletIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -32,6 +34,11 @@ const states = {
     Icon: CircleCheckIcon,
     className: "bg-success/15 [&>svg]:text-success",
   },
+  CANCELLED: {
+    label: "Cancelado",
+    Icon: CircleXIcon,
+    className: "bg-error/10 text-error",
+  },
 } as const;
 
 /** One appointment as a card; `children` holds its actions. */
@@ -45,7 +52,12 @@ export function AppointmentCard({
   const date = new Date(appointment.datetime);
   const state = states[appointment.state];
   return (
-    <AppearArticle className="bg-base-100 border-base-300 rounded-box relative flex flex-col gap-2.5 border p-3.5">
+    <AppearArticle
+      className={cn(
+        "bg-base-100 border-base-300 rounded-box relative flex flex-col gap-2.5 border p-3.5",
+        appointment.state === "CANCELLED" && "opacity-75",
+      )}
+    >
       {appointment.maintenance ? (
         <span className="bg-accent text-accent-content absolute -top-2 right-4 flex items-center gap-1 rounded-full px-2 py-px text-[11px] font-semibold">
           <RefreshCwIcon aria-hidden="true" className="size-2.5" />
@@ -77,6 +89,9 @@ export function AppointmentCard({
                   className="text-primary-ink size-3.5 self-center"
                 />
                 {timeFormat.format(date)}
+                <span className="text-base-content/60 font-normal">
+                  a {timeFormat.format(new Date(appointment.endsAt))}
+                </span>
               </span>
               <span className="text-base-content/70 truncate text-xs capitalize">
                 {weekdayFormat.format(date)}
@@ -108,11 +123,20 @@ export function AppointmentCard({
         </div>
       </header>
 
+      {appointment.employees.length ? (
+        <p className="text-base-content/70 flex min-w-0 items-center gap-1.5 text-xs">
+          <UsersRoundIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">
+            {appointment.employees.map((employee) => employee.name).join(", ")}
+          </span>
+        </p>
+      ) : null}
+
       <ul aria-label="Servicios" className="flex flex-wrap gap-1">
         {appointment.services.map((service) => (
           <li
             key={service}
-            className="bg-neutral text-neutral-content flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
+            className="bg-neutral text-neutral-content flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
           >
             <ScissorsIcon
               aria-hidden="true"

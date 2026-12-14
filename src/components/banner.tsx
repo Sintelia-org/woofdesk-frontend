@@ -102,7 +102,7 @@ export function InfoNote({
   return (
     <div
       className={cn(
-        "bg-secondary/20 border-secondary/40 flex w-full items-center gap-3 rounded-md border p-2",
+        "bg-secondary/10 border-secondary/40 flex w-full items-center gap-3 rounded-md border p-2",
         className,
       )}
     >
