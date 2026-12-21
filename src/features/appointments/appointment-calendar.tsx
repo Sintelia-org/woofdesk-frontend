@@ -748,9 +748,10 @@ export function AppointmentCalendar({
         </div>
         <div className="text-base-content flex flex-wrap items-center gap-2">
           {state.view === "day" && state.back ? (
-            <button
+            <Button
               type="button"
-              className="border-secondary/40 hover:bg-secondary/10 flex h-8 items-center gap-1.5 rounded-sm border bg-white px-2.5 text-xs font-medium disabled:opacity-40"
+              size="sm"
+              variant="outline"
               disabled={pendingId !== undefined}
               onClick={() =>
                 onStateChange({ view: state.back ?? "month", date: state.date })
@@ -758,7 +759,7 @@ export function AppointmentCalendar({
             >
               <ArrowLeftIcon aria-hidden="true" className="size-4" />
               {state.back === "week" ? "Volver a la semana" : "Volver al mes"}
-            </button>
+            </Button>
           ) : null}
           <div className="border-secondary/40 flex overflow-hidden rounded-sm border bg-white">
             <button

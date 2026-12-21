@@ -106,11 +106,14 @@ export function CreateAppointmentModal({
   isOpen,
   onClose,
   initialDatetime,
+  initialDuration,
   onCreated,
 }: {
   isOpen: boolean;
   onClose: () => void;
   initialDatetime?: string;
+  /** Minutes; defaults to the salon's usual duration. */
+  initialDuration?: number;
   /** Runs after the appointment is saved, before the modal closes. */
   onCreated?: () => void;
 }) {
@@ -127,7 +130,9 @@ export function CreateAppointmentModal({
         isOpen={isOpen}
         onClose={onClose}
         initialDatetime={initialDatetime}
-        defaultDuration={settingsQuery.data.defaultDurationMinutes}
+        defaultDuration={
+          initialDuration ?? settingsQuery.data.defaultDurationMinutes
+        }
         onCreated={onCreated}
       />
     );

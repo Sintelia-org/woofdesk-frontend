@@ -164,8 +164,7 @@ export default function AccountPage() {
             >
               <Button
                 size="sm"
-                variant="outline"
-                className="text-warning"
+                variant="danger"
                 onClick={() => setLogoutAllOpen(true)}
               >
                 Cerrar todas las sesiones

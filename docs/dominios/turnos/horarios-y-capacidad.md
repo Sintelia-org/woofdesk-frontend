@@ -8,7 +8,7 @@ fuentes:
   - src/features/appointments/requests.ts
   - src/features/appointments/schemas.ts
   - src/components/modals/appointments.tsx
-verificado: 2026-12-11
+verificado: 2026-12-14
 ---
 
 # Horarios, capacidad, duración y personal del turno
@@ -47,6 +47,7 @@ verificado: 2026-12-11
 - Cero, uno o varios empleados por turno. Se elige en el modal ("Quién lo atiende").
 - `GET /api/employees` es **solo ADMIN**, así que solo el ADMIN puede asignar o cambiar. Recepción ve los asignados pero no los cambia. Con la API real hará falta una lista de personal visible para recepción.
 - Se guarda el nombre junto al id, para mostrarlo sin pedir el personal.
+- El ADMIN también asigna desde el Resumen ("Para resolver", pendiente "Sin empleado asignado"), con `assignEmployees`. Solo toca el dato simulado: no hace PUT del turno.
 
 ## Reglas al guardar o mover un turno
 
@@ -71,6 +72,6 @@ verificado: 2026-12-11
 
 ## Problemas conocidos
 
-- Cerrar un día o bajar la capacidad no avisa de los turnos que ya estaban dados en ese horario.
+- Cerrar un día o bajar la capacidad no avisa al guardar. Después, el Resumen marca como "Fuera del horario de atención" los turnos futuros que quedaron en un día cerrado, fuera de hora o en un bloqueo (hasta 31 días). Los que quedaron por encima de la capacidad no se marcan.
 - Un turno eliminado fuera de esta UI deja sus datos simulados en el navegador. No molestan, pero no se limpian.
 - Los turnos que se crean desde otro dispositivo no tienen duración ni personal en este.

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/shadcn/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ContactRoundIcon,
@@ -137,22 +138,22 @@ function ConfirmRow({
         </span>
       </span>
       <span className="flex gap-2">
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={onCancel}
           disabled={pending}
-          className="hover:bg-base-100 min-h-11 cursor-pointer rounded-md px-4 text-sm font-semibold"
         >
           Cancelar
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="neutral"
           onClick={onConfirm}
-          disabled={pending}
-          className="bg-primary-ink text-base-100 min-h-11 cursor-pointer rounded-md px-5 text-sm font-bold disabled:cursor-wait disabled:opacity-70"
+          loading={pending}
         >
           {pending ? "Desactivando…" : "Desactivar"}
-        </button>
+        </Button>
       </span>
     </div>
   );

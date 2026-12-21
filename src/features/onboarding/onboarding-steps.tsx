@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/shadcn/button";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -140,15 +141,10 @@ export function AddButton({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="bg-primary flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-    >
+    <Button type="button" onClick={onClick} disabled={disabled}>
       <Icon aria-hidden="true" className="size-4" />
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -416,7 +412,7 @@ export function FirstAppointmentStep({
     <div className="flex flex-col gap-6">
       <StepHeading title="Agendá tu primer turno">
         Elegí el perro, el día y la hora, y los servicios que lleva. Después lo
-        ves en la Agenda y en Turnos.
+        ves en Turnos.
       </StepHeading>
       {pets === 0 ? (
         <div className="flex flex-col items-start gap-3">
@@ -444,18 +440,19 @@ export function FirstAppointmentStep({
             </p>
             <p className="text-base-content/70 text-sm text-balance">
               {done
-                ? "Podés agendar otro ahora o seguir desde la Agenda."
+                ? "Podés agendar otro ahora o seguir desde Turnos."
                 : "Con un turno cargado ya ves cómo se arma el día."}
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="neutral"
             onClick={() => setIsModalOpen(true)}
-            className="bg-neutral text-neutral-content hover:bg-neutral/85 flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors"
+            className="shrink-0"
           >
             <ClockIcon aria-hidden="true" className="text-primary size-4" />
             Agendar turno
-          </button>
+          </Button>
         </div>
       )}
       {isModalOpen ? (
@@ -532,10 +529,10 @@ export function DoneStep({
           Ir al resumen
         </Link>
         <Link
-          href={`/${orgId}/agenda`}
+          href={`/${orgId}/turnos`}
           className="border-neutral hover:bg-base-200 flex min-h-12 items-center rounded-md border px-6 font-semibold transition-colors"
         >
-          Ver la agenda
+          Ver los turnos
         </Link>
       </div>
     </div>

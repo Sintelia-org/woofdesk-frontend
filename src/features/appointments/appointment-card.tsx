@@ -1,167 +1,274 @@
 import {
   CalendarClockIcon,
+  CheckIcon,
   CircleCheckIcon,
   CircleXIcon,
-  ClockIcon,
-  DogIcon,
-  RefreshCwIcon,
-  ScissorsIcon,
+  EllipsisIcon,
+  EyeIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  Trash2Icon,
   UsersRoundIcon,
-  WalletIcon,
+  type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { AppearArticle } from "@/components/appear";
-import { appointmentDate, money } from "@/features/shared/format";
+import type { AppointmentAction } from "@/components/modals/appointments";
+import {
+  Dropdown,
+  DropdownButton,
+  DropdownContent,
+  DropdownItem,
+  DropdownSeparator,
+} from "@/components/shadcn/dropdown";
+import { formatDuration } from "@/features/schedule/schemas";
+import { localDate, money } from "@/features/shared/format";
 import { cn } from "@/lib/cn";
-import { paymentLabels, type AppointmentSummary } from "./schemas";
+import {
+  stateLabels,
+  type AppointmentState,
+  type AppointmentSummary,
+} from "./schemas";
 
 // Times and dates use the device timezone, like the rest of the appointments.
 const timeFormat = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
   minute: "2-digit",
 });
-const weekdayFormat = new Intl.DateTimeFormat("es-AR", { weekday: "long" });
-const monthFormat = new Intl.DateTimeFormat("es-AR", { month: "short" });
+const dayFormat = new Intl.DateTimeFormat("es-AR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
 
 const states = {
   SCHEDULED: {
-    label: "Agendado",
-    Icon: CalendarClockIcon,
-    className: "bg-warning/15 [&>svg]:text-warning",
+    icon: CalendarClockIcon,
+    tone: "border-warning/40 bg-warning/15 text-warning-ink",
+    ink: "text-warning-ink",
   },
   COMPLETED: {
-    label: "Completado",
-    Icon: CircleCheckIcon,
-    className: "bg-success/15 [&>svg]:text-success",
+    icon: CircleCheckIcon,
+    tone: "border-success/40 bg-success/15 text-success-ink",
+    ink: "text-success-ink",
   },
   CANCELLED: {
-    label: "Cancelado",
-    Icon: CircleXIcon,
-    className: "bg-error/10 text-error",
+    icon: CircleXIcon,
+    tone: "border-error/30 bg-error/10 text-error-ink",
+    ink: "text-error-ink",
   },
-} as const;
+} satisfies Record<
+  AppointmentState,
+  { icon: LucideIcon; tone: string; ink: string }
+>;
 
-/** One appointment as a card; `children` holds its actions. */
+type CardPermissions = {
+  canWrite: boolean;
+  isAdmin: boolean;
+};
+
+/** One appointment as a card, with its actions in the footer. */
 export function AppointmentCard({
   appointment,
-  children,
-}: {
+  canWrite,
+  isAdmin,
+  onView,
+  onEdit,
+  onAction,
+}: CardPermissions & {
   appointment: AppointmentSummary;
-  children?: ReactNode;
+  onView: () => void;
+  onEdit: () => void;
+  onAction: (action: AppointmentAction) => void;
 }) {
-  const date = new Date(appointment.datetime);
+  const scheduled = appointment.state === "SCHEDULED";
+  const cancelled = appointment.state === "CANCELLED";
+  const canEdit = canWrite && scheduled;
+  const canDelete = isAdmin && scheduled;
   const state = states[appointment.state];
+  const StateIcon = state.icon;
   return (
-    <AppearArticle
-      className={cn(
-        "bg-base-100 border-base-300 rounded-box relative flex flex-col gap-2.5 border p-3.5",
-        appointment.state === "CANCELLED" && "opacity-75",
-      )}
-    >
-      {appointment.maintenance ? (
-        <span className="bg-accent text-accent-content absolute -top-2 right-4 flex items-center gap-1 rounded-full px-2 py-px text-[11px] font-semibold">
-          <RefreshCwIcon aria-hidden="true" className="size-2.5" />
-          Mantenimiento
-        </span>
-      ) : null}
-
-      <header className="flex items-start gap-3">
-        {/* Calendar sheet with the rings of the WoofDesk logo */}
-        <div
+    <AppearArticle className="border-base-300 bg-base-100 rounded-box flex flex-col gap-3 border px-5 py-4">
+      <div className="flex items-center gap-3.5">
+        <span
           aria-hidden="true"
-          className="bg-neutral text-neutral-content relative flex w-11 shrink-0 flex-col items-center rounded-lg pt-2 pb-1"
+          className={cn(
+            "flex size-11 shrink-0 items-center justify-center rounded-full border",
+            state.tone,
+          )}
         >
-          <span className="bg-primary absolute -top-0.5 left-2.5 h-2.5 w-1 rounded-full" />
-          <span className="bg-primary absolute -top-0.5 right-2.5 h-2.5 w-1 rounded-full" />
-          <span className="text-lg leading-none font-bold tabular-nums">
-            {date.getDate()}
-          </span>
-          <span className="text-secondary text-[11px] font-semibold capitalize">
-            {monthFormat.format(date).replace(".", "")}
-          </span>
-        </div>
+          <StateIcon className="size-5" />
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex min-w-0 items-baseline gap-2">
-              <span className="flex items-center gap-1 font-bold tabular-nums">
-                <ClockIcon
-                  aria-hidden="true"
-                  className="text-primary-ink size-3.5 self-center"
-                />
-                {timeFormat.format(date)}
-                <span className="text-base-content/60 font-normal">
-                  a {timeFormat.format(new Date(appointment.endsAt))}
-                </span>
-              </span>
-              <span className="text-base-content/70 truncate text-xs capitalize">
-                {weekdayFormat.format(date)}
-              </span>
-            </p>
-            <span
-              className={cn(
-                "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                state.className,
-              )}
-            >
-              <state.Icon aria-hidden="true" className="size-3" />
-              {state.label}
-            </span>
-          </div>
-          <p className="sr-only">{appointmentDate(appointment.datetime)}</p>
-          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm">
-            <DogIcon
-              aria-hidden="true"
-              className="text-primary size-3.5 shrink-0"
-            />
-            <span className="truncate">
-              <strong className="font-semibold">{appointment.petName}</strong>{" "}
-              <span className="text-base-content/70">
-                de {appointment.clientName}
-              </span>
-            </span>
-          </p>
-        </div>
-      </header>
-
-      {appointment.employees.length ? (
-        <p className="text-base-content/70 flex min-w-0 items-center gap-1.5 text-xs">
-          <UsersRoundIcon aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">
-            {appointment.employees.map((employee) => employee.name).join(", ")}
-          </span>
-        </p>
-      ) : null}
-
-      <ul aria-label="Servicios" className="flex flex-wrap gap-1">
-        {appointment.services.map((service) => (
-          <li
-            key={service}
-            className="bg-neutral text-neutral-content flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+          <h3
+            className={cn(
+              "truncate text-lg font-bold",
+              cancelled && "line-through",
+            )}
           >
-            <ScissorsIcon
-              aria-hidden="true"
-              className="text-secondary size-2.5"
-            />
-            {service}
-          </li>
-        ))}
-      </ul>
-
-      <footer className="border-base-300 mt-auto flex items-center justify-between gap-2 border-t pt-2">
-        <div className="min-w-0">
-          <p className="font-bold tabular-nums">
-            <span className="sr-only">Total: </span>
-            {money(appointment.netPrice)}
-          </p>
-          <p className="text-base-content/70 flex items-center gap-1 text-[11px]">
-            <WalletIcon aria-hidden="true" className="size-3" />
-            {appointment.paymentMethod
-              ? paymentLabels[appointment.paymentMethod]
-              : "Pago sin registrar"}
+            {appointment.petName}
+          </h3>
+          <p className="text-base-content/70 truncate text-xs">
+            {appointment.clientName}
           </p>
         </div>
-        {children}
-      </footer>
+        <div className="shrink-0 text-right">
+          <p className="text-sm font-bold tabular-nums">
+            {timeFormat.format(new Date(appointment.datetime))} a{" "}
+            {timeFormat.format(new Date(appointment.endsAt))}
+          </p>
+          <p className="text-xs font-semibold">
+            <span className={state.ink}>{stateLabels[appointment.state]}</span>{" "}
+            <span className="text-base-content/70 font-medium">
+              ({formatDuration(appointment.durationMinutes)})
+            </span>
+          </p>
+        </div>
+      </div>
+      <p className="text-base-content/80 text-sm font-medium">
+        {appointment.services.join(", ")}
+      </p>
+      <div className="text-base-content/70 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs">
+        <span className="inline-flex items-center gap-1.5">
+          <UsersRoundIcon aria-hidden="true" className="size-3.5" />
+          {appointment.employees.length
+            ? `Atiende ${appointment.employees.map((employee) => employee.name).join(", ")}`
+            : "Sin asignar"}
+        </span>
+        {appointment.maintenance ? (
+          <span className="bg-success/15 text-success-ink rounded-full px-2 py-0.5 font-semibold">
+            Visita de mantenimiento
+          </span>
+        ) : null}
+        {cancelled && appointment.cancelReason ? (
+          <span className="text-error-ink">
+            Motivo: {appointment.cancelReason}
+          </span>
+        ) : null}
+      </div>
+      <div className="border-base-300 mt-auto flex items-center justify-between gap-3 border-t pt-3">
+        <strong className={cn("tabular-nums", cancelled && "line-through")}>
+          {money(appointment.netPrice)}
+        </strong>
+        <div className="flex items-center gap-2">
+          {canEdit || canDelete ? (
+            // Non-modal so a dialog opened from an item keeps pointer events.
+            <Dropdown modal={false}>
+              <DropdownButton
+                className="btn btn-ghost btn-sm border-base-300 data-[state=open]:bg-base-200 border"
+                aria-label="Más acciones del turno"
+              >
+                <EllipsisIcon aria-hidden="true" className="size-4" />
+                Más
+              </DropdownButton>
+              <DropdownContent align="end" className="min-w-48">
+                <DropdownItem onSelect={onView}>
+                  <EyeIcon aria-hidden="true" className="size-4" />
+                  Ver detalle
+                </DropdownItem>
+                {canEdit ? (
+                  <>
+                    <DropdownItem onSelect={onEdit}>
+                      <PencilIcon aria-hidden="true" className="size-4" />
+                      Editar
+                    </DropdownItem>
+                    <DropdownItem
+                      className="text-error-ink"
+                      onSelect={() => onAction("cancel")}
+                    >
+                      <CircleXIcon aria-hidden="true" className="size-4" />
+                      Cancelar turno
+                    </DropdownItem>
+                  </>
+                ) : null}
+                {canDelete ? (
+                  <>
+                    <DropdownSeparator />
+                    <DropdownItem
+                      className="text-error-ink"
+                      onSelect={() => onAction("delete")}
+                    >
+                      <Trash2Icon aria-hidden="true" className="size-4" />
+                      Eliminar
+                    </DropdownItem>
+                  </>
+                ) : null}
+              </DropdownContent>
+            </Dropdown>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onView}
+            >
+              <EyeIcon aria-hidden="true" className="size-4" />
+              Ver detalle
+            </button>
+          )}
+          {isAdmin ? (
+            scheduled ? (
+              <button
+                type="button"
+                className="btn btn-sm border-success-ink bg-success-ink text-success-content hover:bg-success-ink/90"
+                onClick={() => onAction("complete")}
+              >
+                <CheckIcon aria-hidden="true" className="size-4" />
+                Completar
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => onAction("reopen")}
+              >
+                <RotateCcwIcon aria-hidden="true" className="size-4" />
+                Volver a agendar
+              </button>
+            )
+          ) : null}
+        </div>
+      </div>
     </AppearArticle>
   );
+}
+
+/** Cards grouped under a heading per device-local day, in the given order. */
+export function AppointmentDays({
+  appointments,
+  canWrite,
+  isAdmin,
+  onView,
+  onEdit,
+  onAction,
+}: CardPermissions & {
+  appointments: AppointmentSummary[];
+  onView: (id: number) => void;
+  onEdit: (id: number) => void;
+  onAction: (
+    appointment: AppointmentSummary,
+    action: AppointmentAction,
+  ) => void;
+}) {
+  const days = Object.groupBy(appointments, (item) =>
+    localDate(new Date(item.datetime)),
+  );
+  return Object.entries(days).map(([day, items]) => (
+    <section key={day}>
+      <h2 className="text-base-content/70 mb-3 text-sm font-bold">
+        {dayFormat.format(new Date(day + "T12:00:00"))}
+      </h2>
+      <div className="grid gap-3 xl:grid-cols-2">
+        {items?.map((item) => (
+          <AppointmentCard
+            key={item.id}
+            appointment={item}
+            canWrite={canWrite}
+            isAdmin={isAdmin}
+            onView={() => onView(item.id)}
+            onEdit={() => onEdit(item.id)}
+            onAction={(action) => onAction(item, action)}
+          />
+        ))}
+      </div>
+    </section>
+  ));
 }

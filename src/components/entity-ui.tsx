@@ -2,8 +2,6 @@
 import { AppearItem } from "@/components/appear";
 import { SelectInput } from "@/components/select-input";
 import {
-  CircleCheckBigIcon,
-  CircleXIcon,
   EyeIcon,
   PencilIcon,
   PowerIcon,
@@ -12,6 +10,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { DebouncedInput } from "@/components/forms";
+import { Button } from "@/components/shadcn/button";
 import { cn } from "@/lib/cn";
 export function SearchToolbar({
   value,
@@ -91,20 +90,25 @@ export function ActiveFilter({
     </div>
   );
 }
-/** Active/inactive state of a record: icon and label, as in every table. */
+/** Active/inactive state of a record: a dot and a label in a pill, as in every table. */
 export function StatusBadge({ active }: { active: boolean }) {
-  return active ? (
-    <span className="text-success flex items-center gap-1.5">
-      <CircleCheckBigIcon aria-hidden="true" className="size-4 min-w-4" />
-      Activo
-    </span>
-  ) : (
-    <span className="text-error flex items-center gap-1.5">
-      <CircleXIcon aria-hidden="true" className="size-4 min-w-4" />
-      Inactivo
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+        active
+          ? "bg-success/15 text-success-ink"
+          : "bg-error/10 text-error-ink",
+      )}
+    >
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      {active ? "Activo" : "Inactivo"}
     </span>
   );
 }
+
+const rowAction = "text-base-content/65 hover:text-base-content";
+
 export function ActionButtons({
   onView,
   onEdit,
@@ -119,50 +123,54 @@ export function ActionButtons({
   onDelete?: () => void;
 }) {
   return (
-    <div className="flex justify-end gap-1">
+    <div className="flex justify-end gap-0.5">
       {onView ? (
-        <button
-          type="button"
+        <Button
+          size="icon-sm"
+          variant="ghost"
           aria-label="Ver ficha"
           title="Ver ficha"
-          className="btn btn-ghost btn-sm btn-square text-base-content/65"
+          className={rowAction}
           onClick={onView}
         >
-          <EyeIcon className="size-4" />
-        </button>
+          <EyeIcon aria-hidden="true" className="size-4" />
+        </Button>
       ) : null}
       {onEdit ? (
-        <button
-          type="button"
+        <Button
+          size="icon-sm"
+          variant="ghost"
           aria-label="Editar registro"
           title="Editar"
-          className="btn btn-ghost btn-sm btn-square text-base-content/65 hover:bg-primary/15"
+          className={rowAction}
           onClick={onEdit}
         >
-          <PencilIcon className="size-4" />
-        </button>
+          <PencilIcon aria-hidden="true" className="size-4" />
+        </Button>
       ) : null}
       {onToggle ? (
-        <button
-          type="button"
+        <Button
+          size="icon-sm"
+          variant="ghost"
           aria-label={active ? "Desactivar registro" : "Reactivar registro"}
           title={active ? "Desactivar" : "Reactivar"}
-          className="btn btn-ghost btn-sm btn-square text-warning"
+          className={rowAction}
           onClick={onToggle}
         >
-          <PowerIcon className="size-4" />
-        </button>
+          <PowerIcon aria-hidden="true" className="size-4" />
+        </Button>
       ) : null}
       {onDelete ? (
-        <button
-          type="button"
+        <Button
+          size="icon-sm"
+          variant="ghost"
           aria-label="Eliminar registro"
           title="Eliminar"
-          className="btn btn-ghost btn-sm btn-square text-error"
+          className="text-base-content/65 hover:text-error-ink"
           onClick={onDelete}
         >
-          <Trash2Icon className="size-4" />
-        </button>
+          <Trash2Icon aria-hidden="true" className="size-4" />
+        </Button>
       ) : null}
     </div>
   );

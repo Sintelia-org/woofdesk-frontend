@@ -42,7 +42,12 @@ const HEADER_HEIGHT_PX = 46;
 // A regular border would outline the dark header with a light edge, so the
 // frame border is an overlay that starts below the header (top-11.5 = 46px).
 const tableFrameClassName =
-  "bg-base-100 after:border-base-300 relative h-full min-h-0 overflow-hidden rounded-sm after:pointer-events-none after:absolute after:inset-x-0 after:top-11.5 after:bottom-0 after:z-10 after:rounded-b-sm after:border after:border-t-0";
+  "bg-base-100 after:border-base-300 rounded-box after:rounded-b-box relative h-full min-h-0 overflow-hidden after:pointer-events-none after:absolute after:inset-x-0 after:top-11.5 after:bottom-0 after:z-10 after:border after:border-t-0";
+// Columns that stay sharp on an inactive row, so its state and the way to
+// reactivate it remain readable.
+const SHARP_ON_INACTIVE = new Set(["active", ACTIONS_COLUMN_KEY]);
+const pageButton =
+  "flex size-7 cursor-pointer items-center justify-center rounded-md text-xs font-semibold tabular-nums transition-colors";
 
 export type TableColumn<T> = {
   label: ReactNode;
@@ -139,10 +144,10 @@ function TablePagination({
   const items = getPaginationItems(safePage, totalPages);
 
   return (
-    <footer className="border-base-300 flex min-h-13 shrink-0 flex-col gap-3 border-t px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+    <footer className="border-base-300 flex min-h-13 shrink-0 flex-col gap-3 border-t px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-base-content/60 text-[10px]">
-          Mostrando {start}–{end} de {pagination.total} {itemLabel}
+        <p className="text-base-content/70 text-xs">
+          Mostrando {start} a {end} de {pagination.total} {itemLabel}
         </p>
 
         {pagination.showPageSize && pagination.changeLimit ? (
@@ -172,7 +177,10 @@ function TablePagination({
           aria-label="Página anterior"
           disabled={safePage === 1}
           onClick={() => pagination.setPage(safePage - 1)}
-          className="border-base-300 bg-base-100 hover:border-primary/40 flex size-7.5 items-center justify-center rounded-sm border disabled:cursor-not-allowed disabled:opacity-40"
+          className={cn(
+            pageButton,
+            "text-base-content/70 hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+          )}
         >
           <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
         </button>
@@ -186,10 +194,10 @@ function TablePagination({
               aria-current={item === safePage ? "page" : undefined}
               onClick={() => pagination.setPage(item)}
               className={cn(
-                "flex size-7.5 items-center justify-center rounded-sm border font-mono text-[10px] font-semibold",
+                pageButton,
                 item === safePage
-                  ? "border-primary bg-primary text-primary-content"
-                  : "border-base-300 bg-base-100 hover:border-primary/40",
+                  ? "bg-neutral text-neutral-content"
+                  : "text-base-content/70 hover:bg-base-200",
               )}
             >
               {item}
@@ -198,7 +206,7 @@ function TablePagination({
             <span
               key={item}
               aria-hidden="true"
-              className="border-base-300 bg-base-100 flex size-7.5 items-center justify-center rounded-sm border font-mono text-[10px]"
+              className="text-base-content/60 flex size-7 items-center justify-center text-xs"
             >
               …
             </span>
@@ -210,7 +218,10 @@ function TablePagination({
           aria-label="Página siguiente"
           disabled={safePage === totalPages}
           onClick={() => pagination.setPage(safePage + 1)}
-          className="border-base-300 bg-base-100 hover:border-primary/40 flex size-7.5 items-center justify-center rounded-sm border disabled:cursor-not-allowed disabled:opacity-40"
+          className={cn(
+            pageButton,
+            "text-base-content/70 hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+          )}
         >
           <ChevronRightIcon className="size-3.5" aria-hidden="true" />
         </button>
@@ -296,11 +307,10 @@ function TableWorking<T extends TableNode>({
         z-index: 4;
         background-color: var(--color-neutral);
         height: ${HEADER_HEIGHT_PX}px;
-        padding: 0 14px;
-        color: var(--color-neutral-content);
+        padding: 0 16px;
+        color: var(--color-base-200);
         font-size: 12px;
-        font-weight: 650;
-        letter-spacing: 0.01em;
+        font-weight: 600;
 
         .resizer-handle {
           width: 1px;
@@ -322,21 +332,22 @@ function TableWorking<T extends TableNode>({
       `,
       Row: `
         min-height: 56px;
-        --table-row-background: #FAFAFA;
+        --table-row-background: var(--color-base-100);
         background-color: var(--table-row-background);
 
-        &:nth-of-type(even) {
-          --table-row-background: color-mix(in oklab, var(--color-base-100) 50%, var(--color-base-200));
+        /* Rows alternate barely, between cream and a paler cream. */
+        &:nth-of-type(odd) {
+          --table-row-background: color-mix(in oklab, var(--color-base-100) 45%, white);
         }
 
         &:hover {
-          --table-row-background: color-mix(in oklab, var(--color-base-100) 88%, var(--color-primary));
+          --table-row-background: var(--color-base-200);
           background-color: var(--table-row-background);
         }
       `,
       Cell: `
-        min-height: 50px;
-        padding: 0 14px;
+        min-height: 56px;
+        padding: 0 16px;
         background-color: var(--table-row-background, var(--color-base-100));
         border-bottom: 1px solid var(--color-base-300);
 
@@ -411,13 +422,14 @@ function TableWorking<T extends TableNode>({
         <p className="text-base-content/60 mb-4 text-sm">
           Esta página ya no tiene registros.
         </p>
-        <button
-          className="btn btn-outline btn-sm"
+        <Button
+          size="sm"
+          variant="outline"
           type="button"
           onClick={() => pagination.setPage(Math.max(1, pagination.page - 1))}
         >
           Volver a la página anterior
-        </button>
+        </Button>
       </div>
     );
   }
@@ -505,12 +517,16 @@ function TableWorking<T extends TableNode>({
 
               <Body>
                 {tableList.map((item) => (
-                  <Row className="odd:bg-white!" key={item.id} item={item}>
+                  <Row key={item.id} item={item}>
                     {columns.map((column) => (
                       <Cell
                         key={`${item.id}-${column.key}`}
                         className={cn(
-                          "text-base-content/80 relative font-medium",
+                          "text-base-content/80 relative",
+                          // Entity records share the `active` flag.
+                          item.active === false &&
+                            !SHARP_ON_INACTIVE.has(column.key) &&
+                            "*:opacity-55",
                           column.className,
                         )}
                       >
@@ -546,9 +562,9 @@ export function TableLoading() {
       {Array.from({ length: 5 }).map((_, index) => (
         <div
           key={index}
-          className="border-base-300 flex h-16 animate-pulse items-center gap-4 border-t px-4"
+          className="border-base-300 flex h-14 animate-pulse items-center gap-4 border-t px-4"
         >
-          <div className="bg-secondary/20 size-8.5 rounded-[10px]" />
+          <div className="bg-secondary/20 rounded-field size-8" />
           <div className="bg-secondary/20 h-3 w-28 rounded-full" />
           <div className="bg-secondary/15 h-3 w-20 rounded-full" />
         </div>

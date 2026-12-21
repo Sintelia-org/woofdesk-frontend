@@ -1,5 +1,5 @@
 "use client";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   addDays,
   eachDayOfInterval,
@@ -15,7 +15,7 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   ClockIcon,
-  EyeIcon,
+  InfoIcon,
   LayoutDashboardIcon,
   PawPrintIcon,
   RefreshCwIcon,
@@ -26,36 +26,44 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
-import {
-  AppearArticle,
-  AppearGroup,
-  AppearItem,
-  AppearList,
-} from "@/components/appear";
+import { AppearArticle, AppearGroup, AppearItem } from "@/components/appear";
 import { DetailChip, DetailServices, DetailTitle } from "@/components/detail";
 import { ErrorState } from "@/components/error";
 import { GeneralHeader } from "@/components/header";
 import { NavigationLink as Link } from "@/components/layout/route-navigation";
 import { Modal } from "@/components/modal";
+import { Button } from "@/components/shadcn/button";
 import { CreateAppointmentModal } from "@/components/modals/appointments";
 import { MonthlyDatePicker } from "@/components/date";
-import { ChartSkeleton, ListSkeleton } from "@/components/skeletons";
+import { ChartSkeleton } from "@/components/skeletons";
 import { calendarDay } from "@/features/appointments/calendar";
 import { getAppointments } from "@/features/appointments/requests";
 import {
   stateLabels,
   type AppointmentSummary,
 } from "@/features/appointments/schemas";
+import { getEmployees } from "@/features/employees/requests";
 import { getPet } from "@/features/pets/requests";
+import { daySchedule } from "@/features/schedule/availability";
+import {
+  getScheduleExceptions,
+  getScheduleSettings,
+} from "@/features/schedule/requests";
 import { useSession } from "@/features/session/session.client";
 import type { OnboardingStatus } from "@/features/session/session.common";
 import { localDate } from "@/features/shared/format";
 import { cn } from "@/lib/cn";
 import type { ServerError } from "@/lib/types";
+import { pendingItems, upcomingDays } from "./agenda-insights";
 import type { DailyIncome } from "./daily-income-chart";
+import { exampleAgenda, SHOW_EXAMPLE_AGENDA } from "./example-agenda";
 import { dashboardExampleData } from "./example-data";
 import { capitalize, wholeMoney } from "./format";
+import { FreeSlots } from "./free-slots";
+import { PanelPlaceholder } from "./panel";
+import { PendingQueue } from "./pending-queue";
 import { RollingNumber } from "./rolling-number";
+import { UpcomingAgenda } from "./today-agenda";
 
 // Recharts is only needed by this chart; load it in its own chunk.
 const DailyIncomeChart = dynamic(
@@ -64,18 +72,30 @@ const DailyIncomeChart = dynamic(
   { loading: () => <ChartSkeleton /> },
 );
 
-const UPCOMING_LIMIT = 4;
-const UPCOMING_DAYS = 30;
+// Days with appointments shown after today in "Próximos turnos".
+const UPCOMING_DAY_COUNT = 5;
+const AGENDA_PAST_DAYS = 28;
+const AGENDA_AHEAD_DAYS = 31;
 const hoursFormat = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 1,
 });
 
+// Icons keep each total's own color over the shared card gradient.
 const metricTones = {
-  primary: "bg-primary/15 text-primary",
-  success: "bg-success/15 text-success",
-  warning: "bg-secondary/25 text-warning",
-  info: "bg-info/15 text-info",
+  primary: "text-primary-ink",
+  warning: "text-warning-ink",
+  info: "text-info-ink",
 } as const;
+
+function MetricSkeleton({ dark = false }: { dark?: boolean }) {
+  const tone = dark ? "bg-neutral-content/15" : "bg-base-300";
+  return (
+    <>
+      <span className={cn("block h-7 w-24 animate-pulse rounded-md", tone)} />
+      <span className={cn("block h-3 w-32 animate-pulse rounded-full", tone)} />
+    </>
+  );
+}
 
 function MetricCard({
   label,
@@ -93,26 +113,19 @@ function MetricCard({
   loading: boolean;
 }) {
   return (
-    <AppearArticle className="bg-base-100 border-base-300 rounded-box flex flex-col gap-3 border p-4.5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-base-content/70 text-sm font-medium">{label}</p>
-        <span
-          className={cn(
-            "rounded-field flex size-9 shrink-0 items-center justify-center",
-            metricTones[tone],
-          )}
-        >
-          <Icon aria-hidden="true" className="size-4.5" />
-        </span>
-      </div>
+    <AppearArticle className="border-secondary/50 from-base-100 via-base-100 to-secondary/45 rounded-box flex flex-col gap-1.5 border bg-linear-to-br px-4 py-3.5 @5xl:col-span-2">
+      <p className="text-base-content/75 flex items-center gap-2 text-xs font-semibold">
+        <Icon
+          aria-hidden="true"
+          className={cn("size-4 shrink-0", metricTones[tone])}
+        />
+        {label}
+      </p>
       {loading ? (
-        <>
-          <span className="bg-base-300 block h-9 w-28 animate-pulse rounded-md" />
-          <span className="bg-base-300/70 block h-3.5 w-36 animate-pulse rounded-full" />
-        </>
+        <MetricSkeleton />
       ) : (
         <>
-          <p className="text-3xl font-bold tracking-tight">
+          <p className="text-2xl leading-tight font-bold tracking-tight">
             <RollingNumber value={value} />
           </p>
           <p className="text-base-content/70 [&_strong]:text-base-content text-xs">
@@ -124,26 +137,64 @@ function MetricCard({
   );
 }
 
-function relativeDay(start: Date, now: Date) {
-  if (isSameDay(start, now)) return "Hoy";
-  if (isSameDay(start, addDays(now, 1))) return "Mañana";
-  return capitalize(format(start, "EEEE", { locale: es }));
-}
-
-function StateBadge({ state }: { state: AppointmentSummary["state"] }) {
+/** The month's income, the leading total: appointments plus sales. */
+function IncomeSpotlight({
+  services,
+  sales,
+  loading,
+}: {
+  services: number;
+  sales: number;
+  loading: boolean;
+}) {
+  const total = services + sales;
   return (
-    <span className="bg-info/15 text-info-ink shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">
-      {stateLabels[state]}
-    </span>
-  );
-}
-
-function MaintenanceMark() {
-  return (
-    <span className="bg-accent text-accent-content flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
-      <RefreshCwIcon aria-hidden="true" className="size-2.5" />
-      Mantenimiento
-    </span>
+    <AppearArticle className="spotlight text-neutral-content rounded-box flex flex-col gap-1.5 px-4.5 py-3.5 @2xl:col-span-3">
+      <p className="text-neutral-content/80 flex items-center gap-2 text-xs font-semibold">
+        <WalletIcon
+          aria-hidden="true"
+          className="text-primary size-4 shrink-0"
+        />
+        Ganancia del mes
+      </p>
+      {loading ? (
+        <MetricSkeleton dark />
+      ) : (
+        <>
+          <p className="text-3xl leading-tight font-bold tracking-tight">
+            <RollingNumber value={wholeMoney(total)} />
+          </p>
+          <progress
+            className="share-meter mt-0.5"
+            value={services}
+            max={total || 1}
+            aria-label="Parte de la ganancia que viene de los turnos"
+          />
+          <ul className="text-neutral-content/80 flex flex-wrap gap-x-4.5 gap-y-1 text-xs">
+            <li className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="bg-primary size-2 rounded-xs"
+              />
+              Turnos{" "}
+              <strong className="text-neutral-content">
+                {wholeMoney(services)}
+              </strong>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="bg-secondary size-2 rounded-xs"
+              />
+              Ventas{" "}
+              <strong className="text-neutral-content">
+                {wholeMoney(sales)}
+              </strong>
+            </li>
+          </ul>
+        </>
+      )}
+    </AppearArticle>
   );
 }
 
@@ -200,105 +251,6 @@ function OnboardingReminder({
   );
 }
 
-/** Quick look at one upcoming appointment; the full card opens in a modal. */
-function UpcomingAppointmentRow({
-  appointment,
-  now,
-  onDetails,
-}: {
-  appointment: AppointmentSummary;
-  now: Date;
-  onDetails: () => void;
-}) {
-  const start = new Date(appointment.datetime);
-  const isToday = isSameDay(start, now);
-  return (
-    <AppearArticle className="border-base-300 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-b py-3 last:border-b-0 @md:grid-cols-[auto_minmax(0,1fr)_auto]">
-      {/* Calendar sheet with the rings of the WoofDesk logo */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "relative flex w-11 shrink-0 flex-col items-center rounded-lg pt-2 pb-1",
-          isToday
-            ? "bg-primary text-primary-content"
-            : "bg-neutral text-neutral-content",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute -top-0.5 left-2.5 h-2.5 w-1 rounded-full",
-            isToday ? "bg-neutral" : "bg-primary",
-          )}
-        />
-        <span
-          className={cn(
-            "absolute -top-0.5 right-2.5 h-2.5 w-1 rounded-full",
-            isToday ? "bg-neutral" : "bg-primary",
-          )}
-        />
-        <span className="text-lg leading-none font-bold tabular-nums">
-          {format(start, "d")}
-        </span>
-        <span
-          className={cn(
-            "text-[11px] font-semibold capitalize",
-            isToday ? "text-neutral" : "text-secondary",
-          )}
-        >
-          {format(start, "MMM", { locale: es }).replace(".", "")}
-        </span>
-      </div>
-
-      <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="flex items-center gap-1 font-bold tabular-nums">
-            <ClockIcon
-              aria-hidden="true"
-              className="text-primary-ink size-3.5"
-            />
-            {format(start, "HH:mm")}
-          </span>
-          <span className="text-base-content/70 text-xs whitespace-nowrap">
-            {relativeDay(start, now)}
-          </span>
-          <StateBadge state={appointment.state} />
-        </p>
-        <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <PawPrintIcon
-            aria-hidden="true"
-            className="text-primary size-3.5 shrink-0"
-          />
-          <span className="min-w-0 font-semibold break-words">
-            {appointment.petName}
-          </span>
-          {appointment.maintenance ? <MaintenanceMark /> : null}
-        </p>
-      </div>
-
-      <div className="col-span-full flex items-center justify-end gap-1.5 @md:col-span-1">
-        {/* No reminder endpoint exists yet, so the action stays disabled. */}
-        <button
-          type="button"
-          aria-disabled="true"
-          aria-label={`Enviar recordatorio a ${appointment.clientName} (próximamente)`}
-          title="Enviar recordatorio · Próximamente"
-          className="border-base-300 text-base-content/45 rounded-field flex size-9 cursor-not-allowed items-center justify-center border"
-        >
-          <BellIcon aria-hidden="true" className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onDetails}
-          className="bg-neutral text-neutral-content hover:bg-neutral/85 rounded-field flex h-9 items-center gap-1.5 px-3 text-xs font-semibold transition-colors"
-        >
-          <EyeIcon aria-hidden="true" className="text-primary size-4" />
-          <span className="sr-only"> del turno de {appointment.petName}</span>
-        </button>
-      </div>
-    </AppearArticle>
-  );
-}
-
 function UpcomingAppointmentModal({
   appointment,
   breed,
@@ -333,17 +285,13 @@ function UpcomingAppointmentModal({
       description={`Detalle del turno de ${appointment.petName}, ${dayLabel}`}
       footer={
         // No reminder endpoint exists yet, so the action stays disabled.
-        <button
-          type="button"
-          disabled
-          className="bg-neutral text-neutral-content flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-sm text-[13px] font-semibold opacity-60"
-        >
+        <Button type="button" variant="neutral" disabled className="w-full">
           <BellIcon aria-hidden="true" className="size-4" />
           Enviar recordatorio
-          <span className="bg-neutral-content/15 rounded-full px-2 py-0.5 text-[10px] font-semibold">
+          <span className="bg-base-content/10 rounded-full px-2 py-0.5 text-xs font-semibold">
             Próximamente
           </span>
-        </button>
+        </Button>
       }
     >
       <div className="flex flex-col gap-4">
@@ -413,15 +361,22 @@ function UpcomingAppointmentModal({
 export function DashboardPage() {
   const session = useSession();
   const orgId = session.data?.orgId;
-  const canWrite =
-    session.data?.role === "ADMIN" || session.data?.role === "RECEPTIONIST";
+  const isAdmin = session.data?.role === "ADMIN";
+  const canWrite = isAdmin || session.data?.role === "RECEPTIONIST";
   const now = new Date();
   const today = localDate(now);
+  // Sample data for every panel while SHOW_EXAMPLE_AGENDA is on; the real
+  // queries stay disabled meanwhile.
+  const example = SHOW_EXAMPLE_AGENDA ? exampleAgenda(now) : undefined;
   // The picked day sets the month of every total and the day shown in the
   // chart; clicking a bar picks that day back.
   const [selectedDate, setSelectedDate] = useState(today);
   const month = selectedDate.slice(0, 7);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  // Open "Nuevo turno" modal, optionally starting at a free slot.
+  const [createDraft, setCreateDraft] = useState<{
+    datetime?: string;
+    durationMinutes?: number;
+  }>();
   const [detailId, setDetailId] = useState<number>();
 
   const monthStart = new Date(month + "-01T12:00:00");
@@ -432,11 +387,6 @@ export function DashboardPage() {
     from: calendarDay(addDays(monthStart, -2)),
     to: calendarDay(addDays(monthEnd, 2)),
   };
-  const upcomingRange = {
-    from: calendarDay(addDays(now, -1)),
-    to: calendarDay(addDays(now, UPCOMING_DAYS)),
-  };
-
   const monthQuery = useQuery<
     Awaited<ReturnType<typeof getAppointments>>,
     ServerError
@@ -449,48 +399,109 @@ export function DashboardPage() {
       monthRange.to,
     ],
     queryFn: () => getAppointments(monthRange),
-    enabled: !!orgId,
+    enabled: !!orgId && !example,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const upcomingQuery = useQuery<
+  // Four weeks back finds appointments left open; a month ahead finds those
+  // that fell outside the hours after a schedule change. API limit: 62 days.
+  const agendaRange = {
+    from: calendarDay(addDays(now, -AGENDA_PAST_DAYS)),
+    to: calendarDay(addDays(now, AGENDA_AHEAD_DAYS)),
+  };
+  const agendaQuery = useQuery<
     Awaited<ReturnType<typeof getAppointments>>,
     ServerError
   >({
     queryKey: [
       "appointments",
       orgId,
-      "dashboard-upcoming",
-      upcomingRange.from,
-      upcomingRange.to,
+      "dashboard-agenda",
+      agendaRange.from,
+      agendaRange.to,
     ],
-    queryFn: () => getAppointments({ ...upcomingRange, state: "SCHEDULED" }),
-    enabled: !!orgId,
+    queryFn: () => getAppointments(agendaRange),
+    enabled: !!orgId && !example,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const settingsQuery = useQuery({
+    queryKey: ["schedule", orgId, "settings"],
+    queryFn: () => getScheduleSettings(orgId ?? 0),
+    enabled: !!orgId && !example,
+  });
+  const exceptionsQuery = useQuery({
+    queryKey: ["schedule", orgId, "exceptions"],
+    queryFn: () => getScheduleExceptions(orgId ?? 0),
+    enabled: !!orgId && !example,
+  });
+  // The staff list is ADMIN-only in the API; the other roles do without it.
+  const employeesQuery = useQuery<
+    Awaited<ReturnType<typeof getEmployees>>,
+    ServerError
+  >({
+    queryKey: ["employees", orgId, "picker"],
+    queryFn: () => getEmployees({ page: 0, size: 100, active: true }),
+    enabled: !!orgId && isAdmin && !example,
+    retry: false,
+  });
+
+  const agendaError = example
+    ? null
+    : (agendaQuery.error ?? settingsQuery.error ?? exceptionsQuery.error);
+  const retryAgenda = () => {
+    void agendaQuery.refetch();
+    void settingsQuery.refetch();
+    void exceptionsQuery.refetch();
+  };
+  const agenda = example
+    ? {
+        appointments: example.appointments,
+        settings: example.settings,
+        exceptions: example.exceptions,
+      }
+    : agendaQuery.data && settingsQuery.data && exceptionsQuery.data
+      ? {
+          appointments: agendaQuery.data,
+          settings: settingsQuery.data,
+          exceptions: exceptionsQuery.data,
+        }
+      : undefined;
+  const todaySchedule = agenda
+    ? daySchedule(today, agenda.settings, agenda.exceptions)
+    : undefined;
+  const staff = example
+    ? isAdmin
+      ? example.employees
+      : undefined
+    : employeesQuery.data?.content.map(({ id, name }) => ({ id, name }));
+  const todayClosedReason = todaySchedule?.closed ? todaySchedule.reason : null;
+  // Only roles that can act on an appointment see what needs fixing.
+  const showPending = canWrite && !agendaError;
+  const pending =
+    agenda && canWrite
+      ? pendingItems({ ...agenda, now, includeUnassigned: isAdmin })
+      : [];
+
+  const agendaDays = agenda
+    ? upcomingDays(agenda.appointments, now, UPCOMING_DAY_COUNT)
+    : [];
+  const detail = agendaDays
+    .flatMap((day) => day.items)
+    .find((item) => item.id === detailId);
+  // Breed is not part of the appointment summary; reuse the pet detail query.
+  const detailPetQuery = useQuery({
+    queryKey: ["pets", orgId, "detail", detail?.petId],
+    queryFn: () => getPet(detail?.petId ?? 0),
+    enabled: !!orgId && !!detail && !example,
     retry: false,
     refetchOnWindowFocus: false,
   });
 
-  const upcoming = (upcomingQuery.data ?? [])
-    .filter((item) => new Date(item.datetime) >= now)
-    .sort(
-      (left, right) =>
-        new Date(left.datetime).getTime() - new Date(right.datetime).getTime(),
-    )
-    .slice(0, UPCOMING_LIMIT);
-  const detailIndex = upcoming.findIndex((item) => item.id === detailId);
-  // Breed is not part of the appointment summary; reuse the pet detail query.
-  const petQueries = useQueries({
-    queries: upcoming.map((item) => ({
-      queryKey: ["pets", orgId, "detail", item.petId],
-      queryFn: () => getPet(item.petId),
-      enabled: !!orgId,
-      retry: false,
-      refetchOnWindowFocus: false,
-    })),
-  });
-
-  const monthRecords = (monthQuery.data ?? []).filter((item) =>
-    localDate(new Date(item.datetime)).startsWith(month),
+  const monthPending = !example && monthQuery.isPending;
+  const monthFailed = !example && monthQuery.isError;
+  const monthRecords = (example?.appointments ?? monthQuery.data ?? []).filter(
+    (item) => localDate(new Date(item.datetime)).startsWith(month),
   );
   const completed = monthRecords.filter((item) => item.state === "COMPLETED");
   // Cancelled appointments count neither as done nor as still to come.
@@ -536,7 +547,7 @@ export function DashboardPage() {
     dashboardExampleData;
 
   return (
-    <AppearGroup className="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4 sm:p-6 lg:p-8">
+    <AppearGroup className="@container flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <GeneralHeader
         title="Resumen"
         Svg={LayoutDashboardIcon}
@@ -552,10 +563,24 @@ export function DashboardPage() {
         }
         button={
           canWrite
-            ? { text: "Nuevo turno", onClick: () => setIsCreateModalOpen(true) }
+            ? { text: "Nuevo turno", onClick: () => setCreateDraft({}) }
             : undefined
         }
       />
+
+      {example ? (
+        <AppearItem
+          role="note"
+          className="bg-info/15 text-info-ink rounded-box flex items-start gap-3 px-4 py-3 text-sm"
+        >
+          <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>
+            <strong>Datos de ejemplo.</strong> Los totales, el gráfico y los
+            paneles del día muestran una agenda inventada para probar el diseño.
+            Las acciones sobre esos turnos van a fallar.
+          </p>
+        </AppearItem>
+      ) : null}
 
       {session.data?.onboarding ? (
         <OnboardingReminder
@@ -564,13 +589,14 @@ export function DashboardPage() {
         />
       ) : null}
 
+      {/* "Ganancia del mes" leads; the other three share one gradient. */}
       <section
         aria-label="Totales del mes"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-4 @2xl:grid-cols-3 @5xl:grid-cols-9"
       >
-        {monthQuery.isError ? (
+        {monthFailed ? (
           <ErrorState
-            className="sm:col-span-2 xl:col-span-4"
+            className="@2xl:col-span-3 @5xl:col-span-9"
             error={monthQuery.error}
             retry={() => {
               void monthQuery.refetch();
@@ -578,6 +604,11 @@ export function DashboardPage() {
           />
         ) : (
           <>
+            <IncomeSpotlight
+              services={servicesIncome}
+              sales={monthlySales}
+              loading={monthPending}
+            />
             <MetricCard
               label="Turnos del mes"
               value={String(completed.length)}
@@ -588,19 +619,7 @@ export function DashboardPage() {
               }
               Icon={ScissorsIcon}
               tone="primary"
-              loading={monthQuery.isPending}
-            />
-            <MetricCard
-              label="Ganancia del mes"
-              value={wholeMoney(servicesIncome + monthlySales)}
-              detail={
-                <>
-                  Turnos <strong>{wholeMoney(servicesIncome)}</strong> + ventas
-                </>
-              }
-              Icon={WalletIcon}
-              tone="success"
-              loading={monthQuery.isPending}
+              loading={monthPending}
             />
             <MetricCard
               label="Ganancia por ventas"
@@ -612,7 +631,7 @@ export function DashboardPage() {
               }
               Icon={ShoppingBagIcon}
               tone="warning"
-              loading={monthQuery.isPending}
+              loading={monthPending}
             />
             <MetricCard
               label="Horas trabajadas"
@@ -624,66 +643,94 @@ export function DashboardPage() {
               }
               Icon={ClockIcon}
               tone="info"
-              loading={monthQuery.isPending}
+              loading={monthPending}
             />
           </>
         )}
       </section>
 
-      <section
-        aria-labelledby="upcoming-title"
-        className="bg-base-100 border-base-300 rounded-box flex flex-col gap-3.5 border p-4.5 xl:max-w-1/2"
-      >
-        <AppearItem className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex items-baseline gap-2.5">
-            <h2 id="upcoming-title" className="text-lg font-bold">
-              Próximos turnos
-            </h2>
-            <span className="text-base-content/70 text-xs">
-              Los {UPCOMING_LIMIT} más cercanos
-            </span>
-          </div>
-          <Link
-            href={`/${orgId}/agenda`}
-            className="text-primary-ink text-[13px] font-semibold hover:underline"
-          >
-            Ver agenda
-          </Link>
+      {/* Wide content: the appointments ahead (two columns) beside "Para
+          resolver" (three), then the free slots, which also show how busy
+          today and the week are. Narrower content stacks in the same order. */}
+      <div className="grid gap-6 @4xl:grid-cols-5">
+        {/* The agenda scrolls inside its cell, so a busy week does not stretch
+            the row past the panel beside it. */}
+        <AppearItem className="relative flex min-w-0 flex-col @4xl:col-span-2 @4xl:min-h-96">
+          {agenda && todaySchedule ? (
+            <UpcomingAgenda
+              className="@4xl:absolute @4xl:inset-0"
+              days={agendaDays}
+              now={now}
+              closedReason={todayClosedReason}
+              appointmentsHref={`/${orgId}/turnos`}
+              onDetails={setDetailId}
+            />
+          ) : (
+            // One error is enough: every day panel depends on the same data.
+            <PanelPlaceholder
+              className="@4xl:absolute @4xl:inset-0"
+              kind="upcoming"
+              error={agendaError}
+              retry={retryAgenda}
+              rows={4}
+            />
+          )}
         </AppearItem>
-        {upcomingQuery.isPending ? (
-          <ListSkeleton count={UPCOMING_LIMIT} />
-        ) : upcomingQuery.isError ? (
-          <ErrorState
-            error={upcomingQuery.error}
-            retry={() => {
-              void upcomingQuery.refetch();
-            }}
-          />
-        ) : upcoming.length ? (
-          // The container query lets rows fit the half-width column.
-          <AppearList className="@container flex w-full flex-col">
-            {upcoming.map((item) => (
-              <UpcomingAppointmentRow
-                key={item.id}
-                appointment={item}
+
+        {showPending ? (
+          <AppearItem className="flex min-w-0 flex-col *:flex-1 @4xl:col-span-3">
+            {agenda ? (
+              <PendingQueue
+                items={pending}
                 now={now}
-                onDetails={() => setDetailId(item.id)}
+                isAdmin={isAdmin}
+                employees={staff}
+                appointments={agenda.appointments}
               />
-            ))}
-          </AppearList>
-        ) : (
-          <div className="bg-base-100 border-base-300 rounded-box border p-8 text-center">
-            <p className="text-base-content/70 text-sm">
-              No hay turnos agendados para los próximos {UPCOMING_DAYS} días.
-            </p>
-          </div>
+            ) : (
+              <PanelPlaceholder
+                kind="pending"
+                error={null}
+                retry={retryAgenda}
+              />
+            )}
+          </AppearItem>
+        ) : null}
+
+        {agendaError ? null : (
+          <AppearItem
+            className={cn(
+              "flex min-w-0 flex-col *:flex-1",
+              showPending ? "@4xl:col-span-5" : "@4xl:col-span-3",
+            )}
+          >
+            {agenda ? (
+              <FreeSlots
+                now={now}
+                settings={agenda.settings}
+                exceptions={agenda.exceptions}
+                appointments={agenda.appointments}
+                onBook={
+                  canWrite
+                    ? (start, durationMinutes) =>
+                        setCreateDraft({
+                          datetime: format(start, "yyyy-MM-dd'T'HH:mm"),
+                          durationMinutes,
+                        })
+                    : undefined
+                }
+              />
+            ) : (
+              <PanelPlaceholder kind="free" error={null} retry={retryAgenda} />
+            )}
+          </AppearItem>
         )}
-      </section>
+      </div>
 
       <AppearItem>
-        {monthQuery.isPending ? (
+        {monthPending ? (
           <ChartSkeleton />
-        ) : monthQuery.isSuccess ? (
+        ) : example || monthQuery.isSuccess ? (
           <DailyIncomeChart
             key={month}
             data={daily}
@@ -694,18 +741,20 @@ export function DashboardPage() {
         ) : null}
       </AppearItem>
 
-      {detailIndex >= 0 ? (
+      {detail ? (
         <UpcomingAppointmentModal
-          appointment={upcoming[detailIndex]}
-          breed={petQueries[detailIndex]?.data?.breedName}
+          appointment={detail}
+          breed={detailPetQuery.data?.breedName}
           now={now}
           onClose={() => setDetailId(undefined)}
         />
       ) : null}
-      {isCreateModalOpen ? (
+      {createDraft ? (
         <CreateAppointmentModal
           isOpen
-          onClose={() => setIsCreateModalOpen(false)}
+          initialDatetime={createDraft.datetime}
+          initialDuration={createDraft.durationMinutes}
+          onClose={() => setCreateDraft(undefined)}
         />
       ) : null}
     </AppearGroup>

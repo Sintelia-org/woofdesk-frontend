@@ -1,5 +1,4 @@
 import {
-  CalendarDaysIcon,
   LayoutDashboardIcon,
   PawPrintIcon,
   ScissorsIcon,
@@ -21,7 +20,6 @@ export const navigationSections: NavigationSection[] = [
     label: "Gestión",
     items: [
       { label: "Resumen", href: "/dashboard", icon: LayoutDashboardIcon },
-      { label: "Agenda", href: "/agenda", icon: CalendarDaysIcon },
       { label: "Turnos", href: "/turnos", icon: ScissorsIcon },
       { label: "Mascotas", href: "/mascotas", icon: PawPrintIcon },
       { label: "Clientes", href: "/clientes", icon: UsersIcon },

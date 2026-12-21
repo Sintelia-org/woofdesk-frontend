@@ -8,7 +8,8 @@ fuentes:
   - src/features/session/session.common.ts
   - src/features/onboarding/schemas.ts
   - src/features/schedule/schemas.ts
-verificado: 2026-12-11
+  - src/features/dashboard/agenda-insights.ts
+verificado: 2026-12-21
 ---
 
 # Glosario
@@ -45,6 +46,8 @@ verificado: 2026-12-11
 | Configuración inicial / onboarding        | `onboarding` en `/me` (`organizationCreated`, `steps`)    | Solo ADMIN. Paso 1 obligatorio (crear la peluquería) y pasos opcionales: `services`, `team`, `clients`, `first_appointment`. Completar y omitir es lo mismo.                          |
 | Crear la peluquería                       | `POST /api/organization`                                  | Nombre y zona horaria. Hasta hacerlo, el backend responde 403 `ORGANIZATION_REQUIRED`. Antes, quien se registra tiene una organización provisoria ("Mi peluquería").                  |
 | Activo / desactivar                       | `active`, `/activate`, `/deactivate`                      | Desactivar no borra ni pierde historial.                                                                                                                                              |
-| Agenda                                    | vista `agenda` de `AppointmentsPage`                      | Tarjetas por día.                                                                                                                                                                     |
-| Turnos                                    | vista `table` de `AppointmentsPage`                       | Calendario o tarjetas (la opción interna sigue llamándose `table`).                                                                                                                   |
+| Turnos                                    | `AppointmentsPage`                                        | Calendario o tarjetas por día (en el código, la opción de tarjetas se llama `table`). La vista Agenda se unió acá.                                                                    |
 | Resumen                                   | `dashboard`                                               | Algunas métricas son de ejemplo (ver `docs/dominios/resumen.md`).                                                                                                                     |
+| Próximos turnos                           | `UpcomingAgenda`, `upcomingDays`                          | Línea de tiempo del Resumen: hoy y los próximos días con turnos, separados por día. Reemplazó a "Agenda de hoy".                                                                      |
+| ¿Cuándo hay lugar?                        | `FreeSlots`, `freeDays`                                   | Próximos horarios donde entra un turno de la duración elegida.                                                                                                                        |
+| Para resolver                             | `PendingQueue`, `pendingItems`                            | Pendientes del Resumen: sin cerrar, sin empleado asignado, fuera del horario de atención.                                                                                             |

@@ -17,36 +17,16 @@ import {
 } from "./calendar";
 import { useState } from "react";
 import {
-  CalendarClockIcon,
-  CalendarDaysIcon,
-  CircleCheckIcon,
   ScissorsIcon,
-  EllipsisIcon,
   EyeIcon,
   CheckIcon,
   CircleXIcon,
-  PencilIcon,
   RotateCcwIcon,
-  Trash2Icon,
-  UsersRoundIcon,
-  type LucideIcon,
 } from "lucide-react";
 import { GeneralHeader } from "@/components/header";
-import {
-  Dropdown,
-  DropdownButton,
-  DropdownContent,
-  DropdownItem,
-  DropdownSeparator,
-} from "@/components/shadcn/dropdown";
 import { SearchToolbar, ActionButtons } from "@/components/entity-ui";
 import { TablePagination, type DataPerPage } from "@/components/table";
-import {
-  AppearArticle,
-  AppearGroup,
-  AppearItem,
-  AppearList,
-} from "@/components/appear";
+import { AppearGroup, AppearItem, AppearList } from "@/components/appear";
 import { ErrorInformer, ErrorState } from "@/components/error";
 import { HangingSign } from "@/components/hanging-sign";
 import { LoadingSpinner } from "@/components/loading";
@@ -58,12 +38,10 @@ import {
   AppointmentActionModal,
   type AppointmentAction,
 } from "@/components/modals/appointments";
-import { AppointmentCard } from "./appointment-card";
+import { AppointmentDays } from "./appointment-card";
 import { getAppointments, rescheduleAppointment } from "./requests";
 import {
   appointmentStateSchema,
-  stateLabels,
-  type AppointmentState,
   type AppointmentSummary,
   type Appointment,
 } from "./schemas";
@@ -71,8 +49,7 @@ import {
   getScheduleExceptions,
   getScheduleSettings,
 } from "@/features/schedule/requests";
-import { formatDuration } from "@/features/schedule/schemas";
-import { localDate, money, normalize } from "@/features/shared/format";
+import { localDate, normalize } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
 import { getErrorMessage, type UserFacingError } from "@/lib/query";
 import type { ServerError } from "@/lib/types";
@@ -91,31 +68,6 @@ const AppointmentCalendar = dynamic(
   },
 );
 
-const timeFormat = new Intl.DateTimeFormat("es-AR", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const agendaStates = {
-  SCHEDULED: {
-    icon: CalendarClockIcon,
-    tone: "border-warning/40 bg-warning/15 text-warning-ink",
-    ink: "text-warning-ink",
-  },
-  COMPLETED: {
-    icon: CircleCheckIcon,
-    tone: "border-success/40 bg-success/15 text-success-ink",
-    ink: "text-success-ink",
-  },
-  CANCELLED: {
-    icon: CircleXIcon,
-    tone: "border-error/30 bg-error/10 text-error-ink",
-    ink: "text-error-ink",
-  },
-} satisfies Record<
-  AppointmentState,
-  { icon: LucideIcon; tone: string; ink: string }
->;
-
 type AppointmentCardActions = {
   appointment: AppointmentSummary;
   canWrite: boolean;
@@ -124,165 +76,6 @@ type AppointmentCardActions = {
   onEdit: () => void;
   onAction: (action: AppointmentAction) => void;
 };
-
-function AgendaCard({
-  appointment,
-  canWrite,
-  isAdmin,
-  onView,
-  onEdit,
-  onAction,
-}: AppointmentCardActions) {
-  const scheduled = appointment.state === "SCHEDULED";
-  const cancelled = appointment.state === "CANCELLED";
-  const canEdit = canWrite && scheduled;
-  const canDelete = isAdmin && scheduled;
-  const state = agendaStates[appointment.state];
-  const StateIcon = state.icon;
-  return (
-    <AppearArticle className="border-base-300 bg-base-100 rounded-box flex flex-col gap-3 border px-5 py-4">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-11 items-center justify-center rounded-full border",
-            state.tone,
-          )}
-        >
-          <StateIcon className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <h3
-            className={cn(
-              "truncate text-lg font-bold",
-              cancelled && "line-through",
-            )}
-          >
-            {appointment.petName}
-          </h3>
-          <p className="text-base-content/70 truncate text-xs">
-            {appointment.clientName}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-sm font-bold tabular-nums">
-            {timeFormat.format(new Date(appointment.datetime))} a{" "}
-            {timeFormat.format(new Date(appointment.endsAt))}
-          </p>
-          <p className="text-xs font-semibold">
-            <span className={state.ink}>{stateLabels[appointment.state]}</span>{" "}
-            <span className="text-base-content/70 font-medium">
-              ({formatDuration(appointment.durationMinutes)})
-            </span>
-          </p>
-        </div>
-      </div>
-      <p className="text-base-content/80 text-sm font-medium">
-        {appointment.services.join(", ")}
-      </p>
-      <div className="text-base-content/70 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs">
-        <span className="inline-flex items-center gap-1.5">
-          <UsersRoundIcon aria-hidden="true" className="size-3.5" />
-          {appointment.employees.length
-            ? `Atiende ${appointment.employees.map((employee) => employee.name).join(", ")}`
-            : "Sin asignar"}
-        </span>
-        {appointment.maintenance ? (
-          <span className="bg-success/15 text-success-ink rounded-full px-2 py-0.5 font-semibold">
-            Visita de mantenimiento
-          </span>
-        ) : null}
-        {cancelled && appointment.cancelReason ? (
-          <span className="text-error-ink">
-            Motivo: {appointment.cancelReason}
-          </span>
-        ) : null}
-      </div>
-      <div className="border-base-300 mt-auto flex items-center justify-between gap-3 border-t pt-3">
-        <strong className={cn("tabular-nums", cancelled && "line-through")}>
-          {money(appointment.netPrice)}
-        </strong>
-        <div className="flex items-center gap-2">
-          {canEdit || canDelete ? (
-            // Non-modal so a dialog opened from an item keeps pointer events.
-            <Dropdown modal={false}>
-              <DropdownButton
-                className="btn btn-ghost btn-sm border-base-300 data-[state=open]:bg-base-200 border"
-                aria-label="Más acciones del turno"
-              >
-                <EllipsisIcon aria-hidden="true" className="size-4" />
-                Más
-              </DropdownButton>
-              <DropdownContent align="end" className="min-w-48">
-                <DropdownItem onSelect={onView}>
-                  <EyeIcon aria-hidden="true" className="size-4" />
-                  Ver detalle
-                </DropdownItem>
-                {canEdit ? (
-                  <>
-                    <DropdownItem onSelect={onEdit}>
-                      <PencilIcon aria-hidden="true" className="size-4" />
-                      Editar
-                    </DropdownItem>
-                    <DropdownItem
-                      className="text-error-ink"
-                      onSelect={() => onAction("cancel")}
-                    >
-                      <CircleXIcon aria-hidden="true" className="size-4" />
-                      Cancelar turno
-                    </DropdownItem>
-                  </>
-                ) : null}
-                {canDelete ? (
-                  <>
-                    <DropdownSeparator />
-                    <DropdownItem
-                      className="text-error-ink"
-                      onSelect={() => onAction("delete")}
-                    >
-                      <Trash2Icon aria-hidden="true" className="size-4" />
-                      Eliminar
-                    </DropdownItem>
-                  </>
-                ) : null}
-              </DropdownContent>
-            </Dropdown>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={onView}
-            >
-              <EyeIcon aria-hidden="true" className="size-4" />
-              Ver detalle
-            </button>
-          )}
-          {isAdmin ? (
-            scheduled ? (
-              <button
-                type="button"
-                className="btn btn-sm border-success-ink bg-success-ink text-success-content hover:bg-success-ink/90"
-                onClick={() => onAction("complete")}
-              >
-                <CheckIcon aria-hidden="true" className="size-4" />
-                Completar
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => onAction("reopen")}
-              >
-                <RotateCcwIcon aria-hidden="true" className="size-4" />
-                Volver a agendar
-              </button>
-            )
-          ) : null}
-        </div>
-      </div>
-    </AppearArticle>
-  );
-}
 
 function AppointmentActions({
   appointment,
@@ -340,7 +133,7 @@ function AppointmentActions({
     </div>
   );
 }
-export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
+export function AppointmentsPage() {
   const queryClient = useQueryClient();
   const session = useSession();
   const orgId = session.data?.orgId;
@@ -349,7 +142,7 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
     view: "month",
     date: localDate(),
   }));
-  const showCalendar = view === "table" && display === "calendar";
+  const showCalendar = display === "calendar";
   const [createDatetime, setCreateDatetime] = useState<string>();
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -491,20 +284,15 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
     moveMutation.mutate({ id, datetime });
   }
   const selectedAppointment = records.find((item) => item.id === detailId);
-  const groups = Object.groupBy(records, (item) => item.datetime.slice(0, 10));
   return (
     <AppearGroup className="grid-page flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <GeneralHeader
-            title={view === "agenda" ? "Agenda" : "Turnos"}
-            Svg={view === "agenda" ? CalendarDaysIcon : ScissorsIcon}
+            title="Turnos"
+            Svg={ScissorsIcon}
             count={records.length}
-            description={
-              view === "agenda"
-                ? "La próxima visita empieza con una agenda clara."
-                : "Consultá el detalle, los cuidados y el precio de cada visita."
-            }
+            description="Consultá el detalle, los cuidados y el precio de cada visita."
             button={
               canWrite && !showCalendar
                 ? {
@@ -518,30 +306,28 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
             }
           />
         </div>
-        {view === "table" ? (
-          <AppearItem
-            aria-label="Presentación de turnos"
-            className="border-base-300 bg-base-100 flex shrink-0 gap-1 rounded-sm border p-1"
-          >
-            {(["calendar", "table"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={display === value}
-                disabled={moveMutation.isPending}
-                className={cn(
-                  "rounded-sm px-3 py-1.5 text-xs font-medium",
-                  display === value
-                    ? "bg-neutral text-neutral-content"
-                    : "text-base-content/70 hover:bg-secondary/20",
-                )}
-                onClick={() => setDisplay(value)}
-              >
-                {value === "calendar" ? "Calendario" : "Tarjetas"}
-              </button>
-            ))}
-          </AppearItem>
-        ) : null}
+        <AppearItem
+          aria-label="Presentación de turnos"
+          className="border-base-300 bg-base-100 flex shrink-0 gap-1 rounded-sm border p-1"
+        >
+          {(["calendar", "table"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={display === value}
+              disabled={moveMutation.isPending}
+              className={cn(
+                "rounded-sm px-3 py-1.5 text-xs font-medium",
+                display === value
+                  ? "bg-neutral text-neutral-content"
+                  : "text-base-content/70 hover:bg-secondary/20",
+              )}
+              onClick={() => setDisplay(value)}
+            >
+              {value === "calendar" ? "Calendario" : "Tarjetas"}
+            </button>
+          ))}
+        </AppearItem>
       </div>
       <SearchToolbar
         value={filter}
@@ -667,13 +453,8 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
         <ErrorInformer message="Seleccioná un rango válido de hasta 62 días." />
       ) : appointmentsQuery.isPending ? (
         <CardsSkeleton
-          count={view === "table" ? 8 : 4}
-          className={cn(
-            "min-h-0 flex-1 overflow-hidden",
-            view === "table"
-              ? "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-              : "xl:grid-cols-2",
-          )}
+          count={4}
+          className="min-h-0 flex-1 overflow-hidden xl:grid-cols-2"
         />
       ) : appointmentsQuery.isError ? (
         <ErrorState
@@ -682,25 +463,21 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
             void appointmentsQuery.refetch();
           }}
         />
-      ) : records.length && view === "table" ? (
+      ) : records.length ? (
         <AppearItem className="flex min-h-0 flex-1 flex-col gap-3">
-          {/* pt-2.5 leaves room for the maintenance ribbon above each card. */}
+          {/* Each page is grouped by day. */}
           <AppearList
             aria-label="Turnos"
-            className="grid min-h-0 flex-1 auto-rows-max content-start gap-3 overflow-y-auto pt-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+            className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto"
           >
-            {records.slice((page - 1) * limit, page * limit).map((item) => (
-              <AppointmentCard key={item.id} appointment={item}>
-                <AppointmentActions
-                  appointment={item}
-                  canWrite={canWrite}
-                  isAdmin={isAdmin}
-                  onView={() => setDetailId(item.id)}
-                  onEdit={() => setUpdateId(item.id)}
-                  onAction={(type) => setAction({ appointment: item, type })}
-                />
-              </AppointmentCard>
-            ))}
+            <AppointmentDays
+              appointments={records.slice((page - 1) * limit, page * limit)}
+              canWrite={canWrite}
+              isAdmin={isAdmin}
+              onView={setDetailId}
+              onEdit={setUpdateId}
+              onAction={(appointment, type) => setAction({ appointment, type })}
+            />
           </AppearList>
           <div className="bg-base-100 border-base-300 rounded-box shrink-0 overflow-hidden border">
             <TablePagination
@@ -719,33 +496,6 @@ export function AppointmentsPage({ view }: { view: "table" | "agenda" }) {
             />
           </div>
         </AppearItem>
-      ) : records.length ? (
-        <AppearList className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-          {Object.entries(groups).map(([day, appointments]) => (
-            <section key={day}>
-              <h2 className="text-base-content/70 mb-3 text-sm font-bold">
-                {new Date(day + "T12:00:00").toLocaleDateString("es-AR", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                })}
-              </h2>
-              <div className="grid gap-3 xl:grid-cols-2">
-                {appointments?.map((item) => (
-                  <AgendaCard
-                    key={item.id}
-                    appointment={item}
-                    canWrite={canWrite}
-                    isAdmin={isAdmin}
-                    onView={() => setDetailId(item.id)}
-                    onEdit={() => setUpdateId(item.id)}
-                    onAction={(type) => setAction({ appointment: item, type })}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </AppearList>
       ) : (
         <div className="bg-base-100 border-base-300 rounded-box flex flex-col items-center gap-3 border p-10 text-center">
           <HangingSign label="Agenda libre" />

@@ -62,18 +62,94 @@
   --breakpoint-xxs: 30rem;
   --breakpoint-xs: 35rem;
   --breakpoint-3xl: 105rem;
+  /* Fast start, long settle: the side menu opening and closing. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Damped springs sampled into linear(): "soft" settles with ~8% overshoot
+     (lift, tilt), "pop" with ~23% (paw prints). Transitions keep them
+     interruptible, so leaving mid-way springs back from where it is. */
+  --ease-spring-soft: linear(
+    0,
+    0.041,
+    0.143,
+    0.279,
+    0.428,
+    0.574,
+    0.706,
+    0.82,
+    0.911,
+    0.981,
+    1.03,
+    1.061,
+    1.078,
+    1.083,
+    1.081,
+    1.073,
+    1.061,
+    1.049,
+    1.037,
+    1.026,
+    1.016,
+    1.008,
+    1.002,
+    0.998,
+    0.995,
+    0.994,
+    0.993,
+    0.993,
+    0.994,
+    0.995,
+    0.996,
+    0.997,
+    0.998,
+    0.999,
+    0.999,
+    1,
+    1
+  );
+  --ease-spring-pop: linear(
+    0,
+    0.058,
+    0.206,
+    0.404,
+    0.616,
+    0.815,
+    0.983,
+    1.109,
+    1.19,
+    1.228,
+    1.231,
+    1.208,
+    1.167,
+    1.119,
+    1.07,
+    1.026,
+    0.991,
+    0.965,
+    0.951,
+    0.946,
+    0.948,
+    0.955,
+    0.965,
+    0.977,
+    0.988,
+    0.998,
+    1.005,
+    1.01,
+    1.012,
+    1.013,
+    1.012,
+    1.01,
+    1.007,
+    1.004,
+    1.002,
+    1,
+    1
+  );
   /* Eases toward 90% and holds there: the real end of a route change is unknown,
      so the bar only completes when its owner unmounts. */
   --animate-route-progress: route-progress 8s cubic-bezier(0.1, 0.7, 0.3, 1)
     forwards;
 
-  /* Loading screen dog: CSS-only so it moves before the app hydrates. */
-  --animate-dog-bob: dog-bob 0.8s ease-in-out infinite;
-  --animate-ear-flop: ear-flop 0.8s ease-in-out infinite;
-  --animate-tail-wag: tail-wag 0.32s ease-in-out infinite alternate;
-  --animate-paw-step: paw-step 1.6s ease-in-out infinite;
-  --animate-bubble-rise: bubble-rise 2.4s ease-in infinite;
-  --animate-loading-tip: loading-tip 7.5s ease-in-out infinite;
   /* Login salon: fills the active step's pill while that scene plays. */
   --animate-step-progress: step-progress var(--step-duration, 6.5s) linear
     forwards;
@@ -83,76 +159,6 @@
     }
     to {
       transform: scaleX(1);
-    }
-  }
-
-  @keyframes dog-bob {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-5px);
-    }
-  }
-  /* --flop is 1 for the left ear and -1 for the right one. */
-  @keyframes ear-flop {
-    0%,
-    100% {
-      transform: rotate(0deg);
-    }
-    50% {
-      transform: rotate(calc(var(--flop, 1) * 8deg));
-    }
-  }
-  @keyframes tail-wag {
-    from {
-      transform: rotate(-14deg);
-    }
-    to {
-      transform: rotate(18deg);
-    }
-  }
-  @keyframes paw-step {
-    0%,
-    100% {
-      opacity: 0.18;
-      transform: scale(0.85);
-    }
-    15%,
-    45% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-  @keyframes bubble-rise {
-    0% {
-      opacity: 0;
-      transform: translateY(0) scale(0.6);
-    }
-    20% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(-48px) scale(1);
-    }
-  }
-  /* Three tips share one cycle, each delayed by a third of it. */
-  @keyframes loading-tip {
-    0% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    5%,
-    30% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    35%,
-    100% {
-      opacity: 0;
-      transform: translateY(-6px);
     }
   }
 
@@ -207,6 +213,53 @@
     color-mix(in oklab, var(--color-secondary) 35%, transparent) 0 1px,
     transparent 1px 8px
   );
+}
+
+/* The Resumen's leading total: espresso with a warm glow in the top corner. */
+@utility spotlight {
+  background:
+    radial-gradient(
+      120% 150% at 100% 0%,
+      color-mix(in oklab, var(--color-primary) 60%, transparent) 0%,
+      transparent 58%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in oklab, var(--color-neutral) 88%, var(--color-primary)) 0%,
+      var(--color-neutral) 100%
+    );
+}
+
+/* Scrolls without a visible bar, for narrow rails where the bar's gutter would
+   push centered content off center. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A <progress> read as two shares: the value in primary, the rest of the
+   track in secondary (appointments against sales in the Resumen). */
+@utility share-meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  color: var(--color-primary);
+  background-color: var(--color-secondary);
+  &::-webkit-progress-bar {
+    background-color: transparent;
+  }
+  &::-webkit-progress-value {
+    background-color: currentColor;
+  }
+  &::-moz-progress-bar {
+    background-color: currentColor;
+  }
 }
 
 /* Bath bubble: a faint ring with a highlight. */
@@ -308,6 +361,262 @@ input:autofill {
 /* Every button uses the small radius; DaisyUI defaults to --radius-field. */
 .btn:not(.btn-circle) {
   @apply rounded-sm;
+}
+
+/* Buttons ("Botones C"): on hover or keyboard focus a button lifts and tilts on
+   a spring while paw prints peek out from behind its top and bottom edges, one
+   step after the other. The paws are masks on pseudo-elements placed just
+   outside the button, so they rise from behind its edge without z-index
+   tricks; starting the second paw of an edge further away makes it step out
+   later. Ghost, link, circle, full-width and disabled buttons stay still. */
+:root {
+  --paw-step-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(70 12 12)'%3E%3Cellipse cx='12' cy='15.5' rx='5' ry='4.2'/%3E%3Cellipse cx='5.4' cy='10' rx='2' ry='2.6'/%3E%3Cellipse cx='9.3' cy='5.8' rx='2' ry='2.6'/%3E%3Cellipse cx='14.7' cy='5.8' rx='2' ry='2.6'/%3E%3Cellipse cx='18.6' cy='10' rx='2' ry='2.6'/%3E%3C/g%3E%3C/svg%3E");
+  --paw-step-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(110 12 12)'%3E%3Cellipse cx='12' cy='15.5' rx='5' ry='4.2'/%3E%3Cellipse cx='5.4' cy='10' rx='2' ry='2.6'/%3E%3Cellipse cx='9.3' cy='5.8' rx='2' ry='2.6'/%3E%3Cellipse cx='14.7' cy='5.8' rx='2' ry='2.6'/%3E%3Cellipse cx='18.6' cy='10' rx='2' ry='2.6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.btn {
+  position: relative;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate 0.6s var(--ease-spring-soft),
+    rotate 0.6s var(--ease-spring-soft),
+    scale 0.5s var(--ease-spring-soft);
+}
+
+/* Each variant leaves paw prints in its own color. Outline goes first so an
+   outlined colored button keeps its color. */
+.btn {
+  --paw-color: var(--color-primary-ink);
+}
+.btn-outline {
+  --paw-color: var(--color-base-content);
+}
+.btn-primary {
+  --paw-color: var(--color-primary);
+}
+.btn-secondary {
+  --paw-color: var(--color-secondary);
+}
+.btn-accent {
+  --paw-color: var(--color-accent);
+}
+.btn-neutral {
+  --paw-color: var(--color-neutral);
+}
+.btn-info {
+  --paw-color: var(--color-info);
+}
+.btn-success {
+  --paw-color: var(--color-success);
+}
+.btn-warning {
+  --paw-color: var(--color-warning);
+}
+.btn-error {
+  --paw-color: var(--color-error);
+}
+
+.btn:not(.btn-ghost, .btn-link, .btn-circle, .btn-block, .w-full)::before,
+.btn:not(.btn-ghost, .btn-link, .btn-circle, .btn-block, .w-full)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 1.25rem;
+  pointer-events: none;
+  background-color: color-mix(in oklab, var(--paw-color) 75%, transparent);
+  mask-repeat: no-repeat;
+  mask-size: 0.875rem;
+  transition:
+    mask-position 0.6s var(--ease-spring-pop),
+    background-color 0.15s ease;
+}
+
+.btn:not(.btn-ghost, .btn-link, .btn-circle, .btn-block, .w-full)::before {
+  bottom: 100%;
+  mask-image: var(--paw-step-up), var(--paw-step-up);
+  mask-position:
+    16% 1.5rem,
+    60% 2.75rem;
+}
+
+.btn:not(.btn-ghost, .btn-link, .btn-circle, .btn-block, .w-full)::after {
+  top: 100%;
+  mask-image: var(--paw-step-down), var(--paw-step-down);
+  mask-position:
+    38% -1.25rem,
+    84% -2.5rem;
+  transition-delay: 70ms;
+}
+
+/* Icon-only buttons take one paw per edge. */
+.btn-square:not(.btn-ghost, .btn-circle)::before {
+  mask-image: var(--paw-step-up);
+  mask-position: 30% 1.5rem;
+}
+
+.btn-square:not(.btn-ghost, .btn-circle)::after {
+  mask-image: var(--paw-step-down);
+  mask-position: 70% -1.25rem;
+}
+
+@media (hover: hover) {
+  .btn:not(
+      .btn-ghost,
+      .btn-link,
+      .btn-circle,
+      .btn-block,
+      .w-full,
+      :disabled,
+      .btn-disabled,
+      [aria-disabled="true"]
+    ):hover {
+    translate: 0 -2px;
+    rotate: -2deg;
+    box-shadow: 0 12px 22px -12px
+      color-mix(in oklab, var(--color-primary-ink) 70%, transparent);
+  }
+}
+
+.btn:not(
+    .btn-ghost,
+    .btn-link,
+    .btn-circle,
+    .btn-block,
+    .w-full,
+    :disabled,
+    .btn-disabled,
+    [aria-disabled="true"]
+  ):focus-visible {
+  translate: 0 -2px;
+  rotate: -2deg;
+}
+
+@media (hover: hover) {
+  .btn:not(
+      .btn-ghost,
+      .btn-link,
+      .btn-circle,
+      .btn-block,
+      .w-full,
+      :disabled,
+      .btn-disabled,
+      [aria-disabled="true"]
+    ):hover::before {
+    mask-position:
+      16% 0.625rem,
+      60% 0.625rem;
+  }
+
+  .btn:not(
+      .btn-ghost,
+      .btn-link,
+      .btn-circle,
+      .btn-block,
+      .w-full,
+      :disabled,
+      .btn-disabled,
+      [aria-disabled="true"]
+    ):hover::after {
+    mask-position:
+      38% -0.25rem,
+      84% -0.25rem;
+  }
+
+  .btn-square:not(
+      .btn-ghost,
+      .btn-circle,
+      :disabled,
+      .btn-disabled,
+      [aria-disabled="true"]
+    ):hover::before {
+    mask-position: 30% 0.625rem;
+  }
+
+  .btn-square:not(
+      .btn-ghost,
+      .btn-circle,
+      :disabled,
+      .btn-disabled,
+      [aria-disabled="true"]
+    ):hover::after {
+    mask-position: 70% -0.25rem;
+  }
+}
+
+.btn:not(
+    .btn-ghost,
+    .btn-link,
+    .btn-circle,
+    .btn-block,
+    .w-full,
+    :disabled,
+    .btn-disabled,
+    [aria-disabled="true"]
+  ):focus-visible::before {
+  mask-position:
+    16% 0.625rem,
+    60% 0.625rem;
+}
+
+.btn:not(
+    .btn-ghost,
+    .btn-link,
+    .btn-circle,
+    .btn-block,
+    .w-full,
+    :disabled,
+    .btn-disabled,
+    [aria-disabled="true"]
+  ):focus-visible::after {
+  mask-position:
+    38% -0.25rem,
+    84% -0.25rem;
+}
+
+.btn-square:not(
+    .btn-ghost,
+    .btn-circle,
+    :disabled,
+    .btn-disabled,
+    [aria-disabled="true"]
+  ):focus-visible::before {
+  mask-position: 30% 0.625rem;
+}
+
+.btn-square:not(
+    .btn-ghost,
+    .btn-circle,
+    :disabled,
+    .btn-disabled,
+    [aria-disabled="true"]
+  ):focus-visible::after {
+  mask-position: 70% -0.25rem;
+}
+
+/* Press: settles fast and marks the paws, then springs back on release. */
+.btn:not(
+    .btn-ghost,
+    .btn-link,
+    .btn-circle,
+    .btn-block,
+    .w-full,
+    :disabled,
+    .btn-disabled,
+    [aria-disabled="true"]
+  ):active {
+  translate: 0 1px;
+  rotate: -0.5deg;
+  scale: 0.96;
+  transition-duration: 0.2s, 0.2s, 0.2s, 0.12s, 0.12s, 0.12s, 0.12s;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.btn:active::before,
+.btn:active::after {
+  background-color: var(--paw-color);
 }
 
 /* DaisyUI animates the checkmark with a delayed transition. Keep toggles immediate. */

@@ -9,7 +9,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/employee/EmployeeService.java
   - backend:src/main/java/com/peluqueria/turnos/user/UserService.java
 backend_ref: 0f52ed1
-verificado: 2026-11-24
+verificado: 2026-12-21
 ---
 
 # Equipo: personal y usuarios

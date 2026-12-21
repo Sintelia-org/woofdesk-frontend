@@ -1,4 +1,4 @@
 import { AppointmentsPage } from "@/features/appointments/appointments-page";
 export default function Page() {
-  return <AppointmentsPage view="table" />;
+  return <AppointmentsPage />;
 }

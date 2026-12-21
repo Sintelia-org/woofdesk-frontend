@@ -7,8 +7,8 @@ const topics = [
     "Cargá primero al responsable y después a su mascota. Podés buscar por nombre, teléfono o responsable. Desactivar conserva el historial.",
   ],
   [
-    "Agenda y turnos",
-    "Elegí un rango de hasta 62 días. Al crear un turno seleccioná la mascota y al menos un servicio. El precio final se calcula con los descuentos y recargos.",
+    "Turnos",
+    "En Calendario ves el mes, la semana o el día y podés arrastrar un turno para cambiarle el horario. En Tarjetas elegís un rango de hasta 62 días. Al crear un turno seleccioná la mascota y al menos un servicio. El precio final se calcula con los descuentos y recargos.",
   ],
   [
     "Turnos completados",

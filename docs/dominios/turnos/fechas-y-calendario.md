@@ -2,6 +2,7 @@
 fuentes:
   - src/features/appointments/appointments-page.tsx
   - src/features/appointments/appointment-calendar.tsx
+  - src/features/appointments/appointment-card.tsx
   - src/features/appointments/calendar.ts
   - src/components/modals/appointments.tsx
   - src/components/date.tsx
@@ -9,7 +10,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
   - backend:src/main/java/com/peluqueria/turnos/organization/Organization.java
 backend_ref: c434710
-verificado: 2026-12-11
+verificado: 2026-12-15
 ---
 
 # Fechas, zonas horarias y calendario
@@ -31,7 +32,7 @@ verificado: 2026-12-11
 ## Rangos de consulta
 
 - **Calendario y Resumen:** el rango se amplía **2 días** de cada lado y después se filtra por fecha local del dispositivo. Así se cubre la diferencia de zonas. Un mes visible con margen ocupa como máximo 46 días.
-- **Tarjetas de Turnos y Agenda:** usan el rango "Desde/Hasta" del usuario, sin margen. Por defecto va de hoy al fin de mes. El frontend lo valida: hasta 62 días.
+- **Tarjetas de Turnos:** usan el rango "Desde/Hasta" del usuario, sin margen. Por defecto va de hoy al fin de mes. El frontend lo valida: hasta 62 días. Agrupan por fecha local del dispositivo (`AppointmentDays` en `appointment-card.tsx`), igual que el calendario.
 - La API no tiene búsqueda por texto en turnos. El buscador de la pantalla filtra lo ya cargado.
 
 ## Arrastrar en el calendario
@@ -49,6 +50,5 @@ verificado: 2026-12-11
 
 ## Problemas conocidos
 
-- **La Agenda agrupa por la fecha del offset de la organización** (`item.datetime.slice(0, 10)`), pero muestra la hora del dispositivo. Si las zonas difieren, una tarjeta puede quedar bajo el día equivocado. El calendario agrupa bien, por fecha local.
 - Soltar un turno de las 10:15 en su mismo casillero "10:00" lo reprograma a las 10:00.
 - `Object.groupBy` necesita navegadores con soporte ES2024.

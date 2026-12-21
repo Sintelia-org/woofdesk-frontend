@@ -8,7 +8,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentState.java
 backend_ref: 0f52ed1
-verificado: 2026-12-11
+verificado: 2026-12-14
 ---
 
 # Estados y acciones de un turno
@@ -34,6 +34,7 @@ verificado: 2026-12-11
 | Eliminar                                 | ADMIN               | Solo `SCHEDULED`; es permanente             | 409 `APPOINTMENT_COMPLETED`     |
 
 - Para corregir un turno completado o cancelado, primero se vuelve a agendar y después se edita.
+- El Resumen ("Para resolver") ofrece Completar y Cancelar para los agendados de días anteriores, con el mismo modal y los mismos permisos.
 - Crear, editar, arrastrar y volver a agendar controlan antes el horario de atención y la capacidad (ver `docs/dominios/turnos/horarios-y-capacidad.md`).
 - Editar un turno cuya mascota o cliente ya están inactivos se permite, mientras no se cambie la mascota.
 - El backend no controla superposiciones. La UI limita los turnos simultáneos a la capacidad de la peluquería, pero un cliente que llame a la API directo no tiene ese límite.

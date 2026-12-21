@@ -20,12 +20,6 @@ type RouteSkeletonConfig = {
 // (personal, usuarios, horarios, roles, cuenta) are looked up by their own segment.
 const routeSkeletons: Record<string, RouteSkeletonConfig> = {
   dashboard: { body: "dashboard", button: true },
-  agenda: {
-    body: "cards",
-    toolbar: true,
-    filters: 2,
-    cards: { count: 4, className: "xl:grid-cols-2" },
-  },
   turnos: { body: "calendar", toolbar: true, filters: 2 },
   mascotas: { body: "table", toolbar: true, filters: 1, button: true },
   clientes: { body: "table", toolbar: true, filters: 1, button: true },
@@ -150,29 +144,61 @@ export function ListSkeleton({ count }: { count: number }) {
 }
 
 function DashboardSkeleton() {
+  // Same container breakpoints as the Resumen page.
   return (
-    <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
+    <div className="@container flex flex-col gap-6">
+      {/* Income spotlight first, then the three smaller totals. */}
+      <div className="grid gap-4 @2xl:grid-cols-3 @5xl:grid-cols-9">
+        <div className="spotlight rounded-box flex flex-col gap-1.5 px-4.5 py-3.5 @2xl:col-span-3">
+          <Bone className="bg-neutral-content/15 h-4 w-32 rounded-full" />
+          <Bone className="bg-neutral-content/15 h-9 w-40" />
+          <Bone className="bg-neutral-content/15 h-2 w-full rounded-full" />
+          <Bone className="bg-neutral-content/15 h-3 w-44 rounded-full" />
+        </div>
+        {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}
-            className="bg-base-100 border-base-300 rounded-box flex flex-col gap-3 border p-4.5"
+            className="border-secondary/50 from-base-100 via-base-100 to-secondary/45 rounded-box flex flex-col gap-1.5 border bg-linear-to-br px-4 py-3.5 @5xl:col-span-2"
           >
-            <div className="flex items-center justify-between">
-              <Bone className="h-3.5 w-28 rounded-full" />
-              <Bone className="rounded-field size-9" />
-            </div>
-            <Bone className="h-9 w-28" />
-            <Bone className="h-3.5 w-36 rounded-full" />
+            <Bone className="h-4 w-32 rounded-full" />
+            <Bone className="h-8 w-24" />
+            <Bone className="h-3 w-36 rounded-full" />
           </div>
         ))}
       </div>
-      <div className="bg-base-100 border-base-300 rounded-box flex flex-col gap-3.5 border p-4.5 xl:max-w-1/2">
-        <Bone className="h-6 w-44" />
-        <ListSkeleton count={4} />
+      {/* Upcoming beside "Para resolver", then free slots. */}
+      <div className="grid gap-6 @4xl:grid-cols-5">
+        <PanelSkeleton rows={4} className="@4xl:col-span-2" />
+        <PanelSkeleton rows={3} className="@4xl:col-span-3" />
+        <PanelSkeleton rows={4} className="@4xl:col-span-5" />
       </div>
       <ChartSkeleton />
-    </>
+    </div>
+  );
+}
+
+function PanelSkeleton({
+  rows,
+  className,
+}: {
+  rows: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "bg-base-100 border-base-300 rounded-box flex flex-col overflow-hidden border",
+        className,
+      )}
+    >
+      <div className="border-base-300 flex items-center gap-3 border-b px-4.5 py-4">
+        <Bone className="size-10 rounded-xl" />
+        <Bone className="h-6 w-44" />
+      </div>
+      <div className="p-4.5">
+        <ListSkeleton count={rows} />
+      </div>
+    </div>
   );
 }
 

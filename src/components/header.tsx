@@ -3,18 +3,40 @@ import type { ReactNode } from "react";
 import { AppearHeader } from "@/components/appear";
 import { Button } from "@/components/shadcn/button";
 import { initials } from "@/features/shared/format";
-// Name cell for people tables (personal, usuarios): initials avatar + name.
+import { cn } from "@/lib/cn";
+
+// An avatar sits on one of these, picked from the name, so the same person or
+// pet keeps its color everywhere. All of them keep dark text readable.
+const nameTones = [
+  "bg-primary",
+  "bg-secondary",
+  "bg-accent",
+  "bg-chart-scheduled",
+  "bg-primary/45",
+];
+export const nameTone = (name: string) =>
+  nameTones[
+    [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) %
+      nameTones.length
+  ];
+
+/** First column of entity tables: an avatar with the initials, then the name. */
 export function PersonName({ name }: { name: string }) {
   if (!name) return "—";
   return (
-    <span className="flex min-w-0 items-center gap-3">
+    <span className="flex min-w-0 items-center gap-2.5">
       <span
         aria-hidden="true"
-        className="bg-primary/15 text-primary-ink flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+        className={cn(
+          "rounded-field text-neutral flex size-8 shrink-0 items-center justify-center text-xs font-bold",
+          nameTone(name),
+        )}
       >
         {initials(name)}
       </span>
-      <span className="truncate font-medium">{name}</span>
+      <span className="text-base-content truncate text-sm font-bold">
+        {name}
+      </span>
     </span>
   );
 }

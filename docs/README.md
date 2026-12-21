@@ -9,7 +9,7 @@ Lo que el código no muestra solo: reglas de negocio, trampas, decisiones tomada
 | Consumir un endpoint, manejar un error o tocar cookies/CSRF                       | [backend/contrato.md](backend/contrato.md)                                         |
 | Tocar precios, descuentos o recargos de un turno                                  | [dominios/turnos/precios-y-ajustes.md](dominios/turnos/precios-y-ajustes.md)       |
 | Completar, reabrir, eliminar, editar o arrastrar turnos                           | [dominios/turnos/estados-y-acciones.md](dominios/turnos/estados-y-acciones.md)     |
-| Trabajar con fechas, zonas horarias, la Agenda o el calendario                    | [dominios/turnos/fechas-y-calendario.md](dominios/turnos/fechas-y-calendario.md)   |
+| Trabajar con fechas, zonas horarias, las tarjetas o el calendario de Turnos       | [dominios/turnos/fechas-y-calendario.md](dominios/turnos/fechas-y-calendario.md)   |
 | Tocar horarios de atención, capacidad, duración, personal o cancelación de turnos | [dominios/turnos/horarios-y-capacidad.md](dominios/turnos/horarios-y-capacidad.md) |
 | Cambiar el login, la sesión, la navegación o los permisos                         | [dominios/acceso/sesion-y-permisos.md](dominios/acceso/sesion-y-permisos.md)       |
 | Tocar el registro o la configuración inicial (onboarding)                         | [dominios/onboarding.md](dominios/onboarding.md)                                   |

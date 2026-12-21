@@ -13,7 +13,7 @@ fuentes:
   - src/features/roles/requests.ts
   - src/features/onboarding/requests.ts
   - src/features/schedule/requests.ts
-verificado: 2026-12-11
+verificado: 2026-12-21
 ---
 
 # Mapa de vistas
@@ -22,11 +22,12 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 
 ## Menú lateral
 
-- **Gestión:** Resumen, Agenda, Turnos, Mascotas, Clientes.
+- **Gestión:** Resumen, Turnos, Mascotas, Clientes.
 - **Negocio:** Servicios, Razas.
 - **Ajustes:** Configuración.
 - **Pie:** "Centro de ayuda", el nombre del usuario (lleva a Mi cuenta) y "Cerrar sesión".
 - El menú sale de `src/utils/sections.ts`; escritorio y celular usan la misma lista.
+- En escritorio se puede contraer con el botón redondo del borde ("Contraer menú" / "Expandir menú"): queda una barra de íconos con el ícono de la marca, las iniciales de la organización, separadores entre grupos y el nombre de cada ítem en un tooltip. No se recuerda al recargar. En celular el menú siempre se abre completo.
 
 ## Vistas
 
@@ -37,9 +38,8 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 | Crear cuenta / "Abrí tu peluquería." | `/registro`                     | `src/app/(auth)/registro/page.tsx` (misma escena 3D que el login)                                                                                                                                                                                        | `POST /api/auth/register`                                                                                                                                                      |
 | Configuración inicial (onboarding)   | `/[org]/onboarding`             | `src/features/onboarding/onboarding-page.tsx`, `onboarding-steps.tsx`; fuera de `(general)`, sin menú                                                                                                                                                    | `POST`/`GET`/`PUT /api/organization`, `POST /api/onboarding/steps/{key}`, `POST /api/onboarding/skip-all`, y los de servicios, usuarios, personal, clientes, mascotas y turnos |
 | Elegí una contraseña nueva           | `/reset-password`               | `src/app/(auth)/reset-password/page.tsx`                                                                                                                                                                                                                 | `POST /api/auth/reset-password` con `?token` del mail                                                                                                                          |
-| Resumen                              | `/[org]/dashboard`              | `src/features/dashboard/dashboard-page.tsx` (con el aviso de pasos pendientes del onboarding), `daily-income-chart.tsx`                                                                                                                                  | `GET /api/appointments` (mes y próximos), `GET /api/pets/{id}`                                                                                                                 |
-| Agenda                               | `/[org]/agenda`                 | `src/features/appointments/appointments-page.tsx` con `view="agenda"`                                                                                                                                                                                    | Igual que Turnos                                                                                                                                                               |
-| Turnos                               | `/[org]/turnos`                 | `appointments-page.tsx` con `view="table"`, `appointment-calendar.tsx`, `appointment-card.tsx`, `src/components/modals/appointments.tsx`                                                                                                                 | `GET/POST/PUT/DELETE /api/appointments`, `POST /{id}/complete`, `POST /{id}/reopen`, `GET /api/services`, `GET /api/pets`                                                      |
+| Resumen                              | `/[org]/dashboard`              | `src/features/dashboard/dashboard-page.tsx` (con el aviso de pasos pendientes del onboarding), `daily-income-chart.tsx`, paneles del día en `today-agenda.tsx`, `free-slots.tsx`, `pending-queue.tsx` (cuentas en `agenda-insights.ts`)                  | `GET /api/appointments` (mes, y −28/+31 días para los paneles del día), `GET /api/pets/{id}`, `GET /api/employees` (solo ADMIN); horario simulado                              |
+| Turnos                               | `/[org]/turnos`                 | `src/features/appointments/appointments-page.tsx`, `appointment-calendar.tsx`, `appointment-card.tsx`, `src/components/modals/appointments.tsx`                                                                                                          | `GET/POST/PUT/DELETE /api/appointments`, `POST /{id}/complete`, `POST /{id}/reopen`, `GET /api/services`, `GET /api/pets`                                                      |
 | Mascotas                             | `/[org]/mascotas`               | `src/features/pets/components/pets-page.tsx`, `src/components/modals/pets.tsx`                                                                                                                                                                           | `/api/pets` (CRUD, activar), `GET /api/clients`, `GET /api/breeds`                                                                                                             |
 | Clientes                             | `/[org]/clientes`               | `src/app/[org]/(general)/clientes/page.tsx`, `src/components/modals/clients.tsx`                                                                                                                                                                         | `/api/clients` (CRUD, activar, `?confirmDuplicate`)                                                                                                                            |
 | Servicios                            | `/[org]/servicios`              | `src/app/[org]/(general)/servicios/page.tsx`, `src/components/modals/services.tsx`                                                                                                                                                                       | `GET/POST/PUT /api/services`                                                                                                                                                   |
@@ -52,18 +52,21 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 | Configuración › Roles                | `/[org]/configuracion/roles`    | `configuracion/roles/page.tsx` (matriz de permisos fija)                                                                                                                                                                                                 | `GET /api/roles`                                                                                                                                                               |
 | Configuración › Mi cuenta            | `/[org]/configuracion/cuenta`   | `configuracion/cuenta/page.tsx`, `src/components/modals/account.tsx`                                                                                                                                                                                     | `POST /api/account/password`, `POST /api/account/logout-all`, `POST /api/auth/logout`                                                                                          |
 | (redirección)                        | `/[org]/personal`               | `src/app/[org]/(general)/personal/page.tsx`                                                                                                                                                                                                              | → `/[org]/configuracion/personal`                                                                                                                                              |
+| (redirección)                        | `/[org]/agenda`                 | `src/app/[org]/(general)/agenda/page.tsx` (la vista Agenda se unió a Turnos)                                                                                                                                                                             | → `/[org]/turnos`                                                                                                                                                              |
 | (redirección)                        | `/[org]/usuarios`               | `src/app/[org]/(general)/usuarios/page.tsx`                                                                                                                                                                                                              | → `/[org]/configuracion/usuarios`                                                                                                                                              |
 | (redirección)                        | `/[org]/roles`                  | `src/app/[org]/(general)/roles/page.tsx`                                                                                                                                                                                                                 | → `/[org]/configuracion/roles`                                                                                                                                                 |
 | (redirección)                        | `/[org]/cuenta`                 | `src/app/[org]/(general)/cuenta/page.tsx`                                                                                                                                                                                                                | → `/[org]/configuracion/cuenta`                                                                                                                                                |
 
 Las rutas de Configuración son relativas a `src/app/[org]/(general)/`. Las redirecciones viejas se mantienen para no romper enlaces guardados.
 
-## Agenda y Turnos
+## Turnos
 
-Son dos pantallas sobre los mismos datos y el mismo componente (`AppointmentsPage`):
+Una sola pantalla (`AppointmentsPage`) con un selector entre dos presentaciones. Arranca en el calendario.
 
-- **Agenda:** tarjetas agrupadas por día, en un rango "Desde/Hasta" de hasta 62 días.
-- **Turnos:** calendario (mes, semana, día, con arrastre para reprogramar) o tarjetas paginadas (`appointment-card.tsx`), con un selector entre los dos. Arranca en el calendario.
+- **Calendario:** mes, semana o día, con arrastre para reprogramar.
+- **Tarjetas:** rango "Desde/Hasta" de hasta 62 días, paginadas y agrupadas por día (`AppointmentCard` y `AppointmentDays` en `appointment-card.tsx`).
+
+Antes existía una vista Agenda aparte. Se eliminó porque era igual a Tarjetas sin paginación; `/[org]/agenda` redirige a `/[org]/turnos`.
 
 ## Restricciones por rol
 

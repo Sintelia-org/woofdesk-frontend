@@ -483,30 +483,28 @@ function OnboardingFlow({
               <div className="border-base-200 flex flex-wrap items-center justify-between gap-3 border-t pt-6">
                 <div>
                   {index > 0 ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={() => go(order[index - 1])}
                       disabled={pending}
-                      className="hover:bg-base-200 flex min-h-12 cursor-pointer items-center gap-1.5 rounded-md px-3.5 font-semibold"
                     >
-                      <ChevronLeftIcon
-                        aria-hidden="true"
-                        className="size-4.5"
-                      />
+                      <ChevronLeftIcon aria-hidden="true" className="size-4" />
                       Volver
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   {step && !step.done ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={advance}
                       disabled={pending}
-                      className="text-base-content/70 hover:text-base-content min-h-9 cursor-pointer rounded-md px-4 font-semibold"
+                      className="text-base-content/70"
                     >
                       Omitir por ahora
-                    </button>
+                    </Button>
                   ) : null}
                   {current === ORGANIZATION ? (
                     <Button
@@ -515,7 +513,6 @@ function OnboardingFlow({
                       variant="neutral"
                       loading={saveOrganization.isPending}
                       disabled={pending}
-                      className="min-h-9 px-6 font-bold"
                     >
                       {created ? "Guardar y seguir" : "Crear mi peluquería"}
                     </Button>
@@ -526,7 +523,6 @@ function OnboardingFlow({
                       onClick={advance}
                       loading={complete.isPending}
                       disabled={pending}
-                      className="min-h-9 px-6 font-bold"
                     >
                       {index === order.length - 2 ? "Terminar" : "Continuar"}
                     </Button>

@@ -139,12 +139,15 @@ function GrowingBar({
   radius,
   fill,
   index,
-}: BarShapeProps) {
+  grow,
+  onGrown,
+}: BarShapeProps & { grow: boolean; onGrown?: () => void }) {
   return (
     <motion.g
-      initial={{ scaleY: 0 }}
+      initial={grow ? { scaleY: 0 } : false}
       animate={{ scaleY: 1 }}
       transition={{ duration: 0.55, ease: growEase, delay: index * 0.02 }}
+      onAnimationComplete={onGrown}
       style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
     >
       <Rectangle
@@ -202,6 +205,18 @@ export function DailyIncomeChart({
   onSelect: (index: number) => void;
 }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  // Recharts remounts every bar whenever the chart re-renders (hovering does),
+  // which would replay the grow wave; it runs only until it finished once.
+  const [grown, setGrown] = useState(false);
+  const barShape = (props: BarShapeProps) => (
+    <GrowingBar
+      {...props}
+      grow={!grown}
+      onGrown={
+        props.index === data.length - 1 ? () => setGrown(true) : undefined
+      }
+    />
+  );
   const activeIndex = hoveredIndex ?? selectedIndex;
   const active = data[activeIndex] ? dayDetail(data[activeIndex]) : null;
   const scale = incomeScale(data);
@@ -234,9 +249,9 @@ export function DailyIncomeChart({
               <span className="text-xl font-bold tabular-nums">
                 {active.money}
               </span>
-              <span className="text-[13px]">{active.count}</span>
+              <span className="text-sm">{active.count}</span>
             </div>
-            <p className="text-base-content/70 text-[11px]">{active.note}</p>
+            <p className="text-base-content/70 text-xs">{active.note}</p>
           </div>
         ) : null}
       </div>
@@ -244,7 +259,9 @@ export function DailyIncomeChart({
       <div className="overflow-x-auto">
         <div className="flex min-w-3xl flex-col gap-2">
           <div aria-hidden="true" className="h-67">
-            <ResponsiveContainer width="100%" height="100%">
+            {/* Redraw once the width settles: opening or closing the side
+                menu resizes the chart on every frame of its animation. */}
+            <ResponsiveContainer width="100%" height="100%" debounce={120}>
               <BarChart
                 data={chartData}
                 // The chart is hidden from assistive tech; the table below
@@ -297,7 +314,7 @@ export function DailyIncomeChart({
                   maxBarSize={22}
                   radius={[4, 4, 0, 0]}
                   isAnimationActive={false}
-                  shape={GrowingBar}
+                  shape={barShape}
                 >
                   {data.map((item, index) => (
                     <Cell
@@ -320,7 +337,7 @@ export function DailyIncomeChart({
                   maxBarSize={22}
                   radius={[2, 2, 0, 0]}
                   isAnimationActive={false}
-                  shape={GrowingBar}
+                  shape={barShape}
                 >
                   {data.map((item, index) => (
                     <Cell
@@ -337,7 +354,7 @@ export function DailyIncomeChart({
             </ResponsiveContainer>
           </div>
           <div aria-hidden="true" className="flex items-center">
-            <span className="text-base-content/70 w-16 shrink-0 pr-2.5 text-right text-[11px] font-semibold">
+            <span className="text-base-content/70 w-16 shrink-0 pr-2.5 text-right text-xs font-semibold">
               Turnos
             </span>
             <div className="bg-base-200 flex flex-1 rounded-lg py-1.5">
@@ -348,7 +365,7 @@ export function DailyIncomeChart({
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.3, delay: 0.2 + index * 0.02 }}
                   className={cn(
-                    "min-w-0 flex-1 text-center text-[11px] font-semibold tabular-nums",
+                    "min-w-0 flex-1 text-center text-xs font-semibold tabular-nums",
                     item.completed > 0
                       ? "text-base-content"
                       : item.scheduled > 0

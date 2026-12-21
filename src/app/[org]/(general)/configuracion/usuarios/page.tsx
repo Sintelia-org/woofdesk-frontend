@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { KeyRoundIcon } from "lucide-react";
 import { PersonName, SectionHeader } from "@/components/header";
+import { Button } from "@/components/shadcn/button";
 import {
   SearchToolbar,
   ActiveFilter,
@@ -92,16 +93,17 @@ export default function UsersPage() {
       sortable: false,
       render: (item) => (
         <div className="flex items-center justify-end gap-1">
-          <button
-            type="button"
+          <Button
+            size="icon-sm"
+            variant="ghost"
             disabled={!canWrite}
             title="Asignar contraseña"
             aria-label="Asignar contraseña nueva"
-            className="btn btn-ghost btn-sm btn-square"
+            className="text-base-content/65 hover:text-base-content"
             onClick={() => setPasswordUser(item)}
           >
-            <KeyRoundIcon className="size-4" />
-          </button>
+            <KeyRoundIcon aria-hidden="true" className="size-4" />
+          </Button>
           <ActionButtons
             active={item.active}
             onEdit={canWrite ? () => setRecordToUpdate(item) : undefined}

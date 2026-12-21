@@ -3,7 +3,7 @@ import { AppearGroup, AppearItem } from "@/components/appear";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { UsersIcon } from "lucide-react";
-import { GeneralHeader } from "@/components/header";
+import { GeneralHeader, PersonName } from "@/components/header";
 import {
   SearchToolbar,
   ActiveFilter,
@@ -55,7 +55,7 @@ export default function ClientsPage() {
     {
       label: "Nombre",
       key: "name",
-      render: (item: Client) => item.name || "—",
+      render: (item: Client) => <PersonName name={item.name} />,
       width: "1.5fr",
     },
     {

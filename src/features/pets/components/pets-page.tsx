@@ -3,7 +3,7 @@ import { AppearGroup, AppearItem } from "@/components/appear";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { PawPrintIcon } from "lucide-react";
-import { GeneralHeader } from "@/components/header";
+import { GeneralHeader, PersonName } from "@/components/header";
 import {
   SearchToolbar,
   ActiveFilter,
@@ -24,7 +24,16 @@ import { getPets } from "@/features/pets/requests";
 import { type Pet, sizeLabels } from "@/features/pets/schemas";
 import { useSession } from "@/features/session/session.client";
 
+import { cn } from "@/lib/cn";
 import type { ServerError } from "@/lib/types";
+
+// Size chips go from the coolest tone to the warmest as the dog grows.
+const sizeTones: Record<keyof typeof sizeLabels, string> = {
+  SMALL: "bg-accent/30 text-success-ink",
+  MEDIUM: "bg-secondary/35 text-warning-ink",
+  LARGE: "bg-primary/20 text-primary-ink",
+  GIANT: "bg-primary/35 text-primary-ink",
+};
 
 export function PetsPage() {
   const session = useSession();
@@ -57,7 +66,7 @@ export function PetsPage() {
     {
       label: "Nombre",
       key: "name",
-      render: (item: Pet) => item.name || "—",
+      render: (item: Pet) => <PersonName name={item.name} />,
       width: "1.5fr",
     },
     {
@@ -76,13 +85,25 @@ export function PetsPage() {
       label: "Tamaño",
       key: "size",
       render: (item: Pet) =>
-        item.size ? sizeLabels[item.size] : "Sin informar",
+        item.size ? (
+          <span
+            className={cn(
+              "rounded-md px-2 py-0.5 text-xs font-semibold",
+              sizeTones[item.size],
+            )}
+          >
+            {sizeLabels[item.size]}
+          </span>
+        ) : (
+          <span className="text-base-content/60">Sin informar</span>
+        ),
       width: "1fr",
     },
     {
       label: "Peso",
       key: "weight",
       render: (item: Pet) => (item.weight !== null ? `${item.weight} kg` : "—"),
+      className: "tabular-nums",
       width: "1fr",
     },
     {

@@ -127,9 +127,14 @@ Prefer extending an existing component, schema, request function, provider, stor
 - Use Tailwind CSS v4, DaisyUI v5 semantic theme classes, and the local shadcn/Radix wrappers already configured in the repository.
 - Reuse existing components, form helpers, primitives, theme classes, and nearby UI patterns before creating raw replacements.
 - Use semantic colors such as `primary`, `secondary`, `accent`, `neutral`, `base-*`, and state colors. Do not hardcode hex colors inside components.
-- Use Tailwind's standard spacing, sizing, radius, and typography tokens. Arbitrary values are acceptable only when required by an explicit design measurement or technical constraint.
+- Use Tailwind's standard spacing, sizing, radius, and typography tokens. Do not use arbitrary values in classes (`text-[13px]`, `left-[3px]`, `grid-cols-[2.75rem_1fr]`) or inline `style` for layout:
+  - Tailwind v4 scales already cover most needs: spacing takes any multiple of 0.25 (`w-4.5`, `left-0.75`) and border widths take plain numbers (`border-l-3`). Use flex instead of a grid with an irregular column template.
+  - If the design needs a value the scales lack, add a token to `@theme` in `src/app/globals.css` and use its utility.
+  - Only values tied to a library CSS variable or the viewport are allowed (for example `w-[var(--radix-popover-trigger-width)]` or `max-h-[calc(100dvh-2rem)]`).
+  - Replace the arbitrary values that remain in code you touch.
 - Keep design tokens and global component overrides in `src/app/globals.css`; keep feature-specific layout in component classes.
 - Prefer utility classes in components over new global selectors.
+- Buttons follow one convention. Render actions with `Button` from `src/components/shadcn/button.tsx` (DaisyUI `btn`) in one of two heights: `md` (40px) for forms, modals and standalone actions, `sm` (32px) for page headers, toolbars and table or panel rows; icon-only buttons use `icon` or `icon-sm`. Variants: `default` (primary, one main action per area), `neutral`, `secondary`, `outline`, `ghost`, `danger`; pick the one that matches what the action does instead of tinting a button by hand. Do not hand-roll button heights, paddings, radius or hover transforms: the hover motion (spring tilt with paw prints, design "Botones C") comes from `.btn` in `globals.css`, and the paws take the variant's color (`--paw-color`). Chips, segmented controls, tabs, menu items and text links are not buttons in this sense.
 - Use Lucide for interface iconography and `cn` from `@/lib/cn` for conditional class composition.
 - Use `SelectInput` for controlled selectors, `FormSelect` with React Hook Form, and `RecordSelect` for searchable API-backed relations. Keep their Gargano-inspired design in the shared picker styles instead of adding native select menus or per-screen variants.
 - Keep grid screens bounded by the application viewport with `min-h-0` flex containers. Scroll the table body, preserve sticky column headers and visible pagination, and avoid document scrolling for grid screens.

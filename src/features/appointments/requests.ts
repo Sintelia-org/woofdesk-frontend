@@ -190,6 +190,22 @@ export async function cancelAppointment(id: number, reason: string) {
   });
 }
 
+// Assigning staff is simulated too: the API does not store who attends yet.
+export async function assignEmployees(
+  id: number,
+  employees: AssignedEmployee[],
+) {
+  const appointment = await getAppointment(id);
+  if (appointment.state !== "SCHEDULED")
+    throw new UserFacingError("Solo se asigna personal a un turno agendado.");
+  await simulateLatency();
+  writeAppointmentExtras(id, {
+    durationMinutes: appointment.durationMinutes,
+    employees,
+    cancelled: null,
+  });
+}
+
 /** Schedules a cancelled appointment again, if its time is still available. */
 export async function restoreAppointment(orgId: number, id: number) {
   const appointment = await getAppointment(id);

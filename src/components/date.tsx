@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/shadcn/button";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   addDays,
@@ -287,9 +288,11 @@ export function DatePicker({
             />
             Hoy, {format(toDate(today), "EEEE d", { locale: es })}
           </span>
-          <button
+          <Button
             type="button"
-            className="text-primary-ink hover:bg-base-200 rounded-field h-9 px-3 text-sm font-semibold"
+            size="sm"
+            variant="ghost"
+            className="text-primary-ink"
             onClick={() => {
               setPanel(null);
               setMonth(startOfMonth(toDate(today)));
@@ -297,7 +300,7 @@ export function DatePicker({
             }}
           >
             Ir a hoy
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
