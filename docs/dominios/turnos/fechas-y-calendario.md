@@ -10,7 +10,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
   - backend:src/main/java/com/peluqueria/turnos/organization/Organization.java
 backend_ref: c434710
-verificado: 2026-12-15
+verificado: 2026-12-21
 ---
 
 # Fechas, zonas horarias y calendario
@@ -34,6 +34,7 @@ verificado: 2026-12-15
 - **Calendario y Resumen:** el rango se amplía **2 días** de cada lado y después se filtra por fecha local del dispositivo. Así se cubre la diferencia de zonas. Un mes visible con margen ocupa como máximo 46 días.
 - **Tarjetas de Turnos:** usan el rango "Desde/Hasta" del usuario, sin margen. Por defecto va de hoy al fin de mes. El frontend lo valida: hasta 62 días. Agrupan por fecha local del dispositivo (`AppointmentDays` en `appointment-card.tsx`), igual que el calendario.
 - La API no tiene búsqueda por texto en turnos. El buscador de la pantalla filtra lo ya cargado.
+- **Último turno de la mascota** (modal de turno): se busca con `petId` en los últimos 62 días, el máximo de la API. Uno más viejo no aparece y el modal dice "Sin turnos en los últimos dos meses".
 
 ## Arrastrar en el calendario
 

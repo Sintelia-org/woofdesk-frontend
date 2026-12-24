@@ -42,6 +42,7 @@ import {
   AlertWithMutationModal,
   ModalSummary,
 } from "@/components/modal";
+import { InfoNote } from "@/components/banner";
 import type { DialogTypes } from "@/components/shadcn/dialog";
 import { Field } from "@/components/shadcn/field";
 import { Input } from "@/components/shadcn/input";
@@ -77,7 +78,8 @@ import {
 } from "@/features/schedule/requests";
 import { durationPresets, formatDuration } from "@/features/schedule/schemas";
 import { getServices } from "@/features/services/requests";
-import { getPets } from "@/features/pets/requests";
+import { getPet, getPets } from "@/features/pets/requests";
+import { sizeLabels, speciesLabels, type Pet } from "@/features/pets/schemas";
 import { money, appointmentDate, roleLabels } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
 import { cn } from "@/lib/cn";
@@ -288,6 +290,39 @@ function AppointmentForm({
     0,
   );
   const net = Number(gross || 0) - discountTotal + surchargeTotal;
+  const petId = watch("petId");
+  const petQuery = useQuery<Awaited<ReturnType<typeof getPet>>, ServerError>({
+    queryKey: ["pets", orgId, "detail", petId],
+    queryFn: () => getPet(petId),
+    enabled: Boolean(orgId) && petId > 0,
+    retry: false,
+  });
+  // The API caps date ranges at 62 days, so the last visit is only looked up
+  // within that window.
+  const historyQuery = useQuery<
+    Awaited<ReturnType<typeof getAppointments>>,
+    ServerError
+  >({
+    queryKey: ["appointments", orgId, "pet-history", petId],
+    queryFn: () =>
+      getAppointments({
+        from: format(addDays(new Date(), -61), "yyyy-MM-dd"),
+        to: format(new Date(), "yyyy-MM-dd"),
+        petId,
+      }),
+    enabled: Boolean(orgId) && petId > 0,
+    retry: false,
+  });
+  const lastVisit = historyQuery.data
+    ?.filter(
+      (item) =>
+        item.state !== "CANCELLED" &&
+        item.id !== appointment?.id &&
+        new Date(item.datetime) < new Date(),
+    )
+    .reduce<
+      AppointmentSummary | undefined
+    >((latest, item) => (!latest || new Date(item.datetime) > new Date(latest.datetime) ? item : latest), undefined);
   const mutation = useMutation<Appointment, AppointmentError, AppointmentInput>(
     {
       mutationFn: (data) => {
@@ -320,7 +355,7 @@ function AppointmentForm({
       onClose={onClose}
       locked={mutation.isPending}
       title={appointment ? "Editar turno" : "Agregar turno"}
-      className="max-w-3xl"
+      className="max-w-5xl"
       footer={
         <fieldset
           disabled={locked || servicesQuery.isError || servicesQuery.isPending}
@@ -336,340 +371,396 @@ function AppointmentForm({
         </fieldset>
       }
     >
-      <form
-        id="appointment-form"
-        className="modal-form flex flex-col gap-4"
-        noValidate
-        onSubmit={handleSubmit((data) => {
-          if (!mutation.isPending) mutation.mutate(data);
-        })}
-      >
-        {locked ? (
-          <div className="bg-warning/10 text-warning col-span-full rounded-xl p-3 text-sm">
-            El turno está{" "}
-            {appointment?.state === "CANCELLED" ? "cancelado" : "completado"}.
-            Un administrador debe volver a agendarlo antes de editar.
-          </div>
-        ) : null}
-        <RecordSelect
-          id="appointment-pet"
-          label="Mascota"
-          required
-          entityName="mascotas"
-          queryKey={["pets", session.data?.orgId, "picker"]}
-          loadOptions={loadPets}
-          value={watch("petId") || null}
-          selectedLabel={
-            appointment
-              ? `${appointment.petName} (${appointment.clientName})`
-              : undefined
-          }
-          onChange={(id) =>
-            setValue("petId", id ?? 0, { shouldValidate: true })
-          }
-          error={errors.petId?.message}
-        />
-        <Field
-          htmlFor="appointment-datetime"
-          label="Fecha y hora"
-          required
-          error={errors.datetime?.message}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <form
+          id="appointment-form"
+          className="modal-form flex min-w-0 flex-1 flex-col gap-4"
+          noValidate
+          onSubmit={handleSubmit((data) => {
+            if (!mutation.isPending) mutation.mutate(data);
+          })}
         >
-          <FormDateTimePicker
-            id="appointment-datetime"
-            control={control}
-            name="datetime"
-          />
-        </Field>
-        <fieldset className="col-span-full flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">
-            Duración
-            <span aria-hidden="true" className="text-error ml-1">
-              *
-            </span>
-          </legend>
-          <div className="flex flex-wrap items-center gap-2">
-            {durationPresets.map((minutes) => (
-              <button
-                key={minutes}
-                type="button"
-                aria-pressed={duration === minutes}
-                className={cn(
-                  "min-h-9 rounded-lg border px-3.5 text-sm font-semibold transition-colors",
-                  duration === minutes
-                    ? "bg-neutral border-neutral text-neutral-content"
-                    : "border-secondary/40 hover:bg-secondary/10 bg-white",
-                )}
-                onClick={() =>
-                  setValue("durationMinutes", minutes, { shouldValidate: true })
-                }
-              >
-                {formatDuration(minutes)}
-              </button>
-            ))}
-            <label className="text-base-content/70 flex items-center gap-2 text-sm">
-              Otra
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={15}
-                max={720}
-                step={5}
-                className="w-20 tabular-nums"
-                aria-label="Duración en minutos"
-                aria-invalid={Boolean(errors.durationMinutes)}
-                {...register("durationMinutes", { valueAsNumber: true })}
-              />
-              min
-            </label>
-          </div>
-          {errors.durationMinutes ? (
-            <p role="alert" className="text-error text-xs">
-              {errors.durationMinutes.message}
-            </p>
-          ) : null}
-          <AvailabilityHint
-            datetime={datetime}
-            durationMinutes={duration}
-            excludeId={appointment?.id}
-          />
-        </fieldset>
-        <fieldset className="col-span-full flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Servicios *</legend>
-          {servicesQuery.isPending ? (
-            <LoadingSpinner className="size-5" />
-          ) : servicesQuery.isError ? (
-            <ErrorAlert message={getErrorMessage(servicesQuery.error)} />
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {servicesQuery.data?.map((service) => (
-                <label
-                  key={service.id}
-                  className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"
-                >
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-xs checkbox-primary"
-                    checked={selectedServices.includes(service.id)}
-                    onChange={(e) =>
-                      setValue(
-                        "serviceIds",
-                        e.target.checked
-                          ? [...selectedServices, service.id]
-                          : selectedServices.filter((id) => id !== service.id),
-                        { shouldValidate: true },
-                      )
-                    }
-                  />
-                  {service.name}
-                </label>
-              ))}
+          {locked ? (
+            <div className="bg-warning/10 text-warning col-span-full rounded-xl p-3 text-sm">
+              El turno está{" "}
+              {appointment?.state === "CANCELLED" ? "cancelado" : "completado"}.
+              Un administrador debe volver a agendarlo antes de editar.
             </div>
-          )}
-          {servicesQuery.data?.length === 0 ? (
-            <p className="text-base-content/60 text-sm">
-              Un administrador debe agregar servicios al catálogo.
-            </p>
           ) : null}
-          {errors.serviceIds ? (
-            <p className="text-error text-xs">{errors.serviceIds.message}</p>
+          <RecordSelect
+            id="appointment-pet"
+            label="Mascota"
+            required
+            entityName="mascotas"
+            queryKey={["pets", session.data?.orgId, "picker"]}
+            loadOptions={loadPets}
+            value={watch("petId") || null}
+            selectedLabel={
+              appointment
+                ? `${appointment.petName} (${appointment.clientName})`
+                : undefined
+            }
+            onChange={(id) =>
+              setValue("petId", id ?? 0, { shouldValidate: true })
+            }
+            error={errors.petId?.message}
+          />
+          {petId > 0 ? (
+            <PetHint
+              pet={petQuery.data}
+              petError={petQuery.isError}
+              lastVisit={lastVisit}
+              historyLoaded={historyQuery.isSuccess}
+              historyError={historyQuery.isError}
+            />
           ) : null}
-        </fieldset>
-        <fieldset className="col-span-full flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Quién lo atiende</legend>
-          {isAdmin && employeesQuery.isPending ? (
-            <LoadingSpinner className="size-5" />
-          ) : isAdmin && employeesQuery.isError ? (
-            <ErrorAlert message={getErrorMessage(employeesQuery.error)} />
-          ) : isAdmin ? (
-            staff.length ? (
+          <Field
+            htmlFor="appointment-datetime"
+            label="Fecha y hora"
+            required
+            error={errors.datetime?.message}
+          >
+            <FormDateTimePicker
+              id="appointment-datetime"
+              control={control}
+              name="datetime"
+            />
+          </Field>
+          <fieldset className="col-span-full flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">
+              Duración
+              <span aria-hidden="true" className="text-error ml-1">
+                *
+              </span>
+            </legend>
+            <div className="flex flex-wrap items-center gap-2">
+              {durationPresets.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  aria-pressed={duration === minutes}
+                  className={cn(
+                    "min-h-9 rounded-lg border px-3.5 text-sm font-semibold transition-colors",
+                    duration === minutes
+                      ? "bg-neutral border-neutral text-neutral-content"
+                      : "border-secondary/40 hover:bg-secondary/10 bg-white",
+                  )}
+                  onClick={() =>
+                    setValue("durationMinutes", minutes, {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  {formatDuration(minutes)}
+                </button>
+              ))}
+              <label className="text-base-content/70 flex items-center gap-2 text-sm">
+                Otra
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={15}
+                  max={720}
+                  step={5}
+                  className="w-20 tabular-nums"
+                  aria-label="Duración en minutos"
+                  aria-invalid={Boolean(errors.durationMinutes)}
+                  {...register("durationMinutes", { valueAsNumber: true })}
+                />
+                min
+              </label>
+            </div>
+            {errors.durationMinutes ? (
+              <p role="alert" className="text-error text-xs">
+                {errors.durationMinutes.message}
+              </p>
+            ) : null}
+            <AvailabilityHint
+              datetime={datetime}
+              durationMinutes={duration}
+              excludeId={appointment?.id}
+            />
+          </fieldset>
+          <fieldset className="col-span-full flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">Servicios *</legend>
+            {servicesQuery.isPending ? (
+              <LoadingSpinner className="size-5" />
+            ) : servicesQuery.isError ? (
+              <ErrorAlert message={getErrorMessage(servicesQuery.error)} />
+            ) : (
               <div className="flex flex-wrap gap-2">
-                {staff.map((employee) => (
+                {servicesQuery.data?.map((service) => (
                   <label
-                    key={employee.id}
-                    className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm"
+                    key={service.id}
+                    className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"
                   >
                     <input
                       type="checkbox"
                       className="checkbox checkbox-xs checkbox-primary"
-                      checked={selectedStaff.includes(employee.id)}
-                      onChange={(event) =>
+                      checked={selectedServices.includes(service.id)}
+                      onChange={(e) =>
                         setValue(
-                          "employeeIds",
-                          event.target.checked
-                            ? [...selectedStaff, employee.id]
-                            : selectedStaff.filter((id) => id !== employee.id),
+                          "serviceIds",
+                          e.target.checked
+                            ? [...selectedServices, service.id]
+                            : selectedServices.filter(
+                                (id) => id !== service.id,
+                              ),
+                          { shouldValidate: true },
                         )
                       }
                     />
-                    {employee.name}
-                    <span className="text-base-content/60 text-xs">
-                      {employee.detail}
-                    </span>
+                    {service.name}
                   </label>
                 ))}
               </div>
-            ) : (
+            )}
+            {servicesQuery.data?.length === 0 ? (
               <p className="text-base-content/60 text-sm">
-                Todavía no cargaste personal. Sumalo en Configuración ›
-                Personal.
+                Un administrador debe agregar servicios al catálogo.
               </p>
-            )
-          ) : (
-            <p className="text-base-content/70 text-sm">
-              {assigned.length
-                ? assigned.map((employee) => employee.name).join(", ")
-                : "Sin asignar."}{" "}
-              Solo un administrador puede cambiar quién atiende el turno.
-            </p>
-          )}
-        </fieldset>
-
-        <div className="flex w-full items-start gap-4">
-          <Field
-            htmlFor="appointment-price"
-            label="Precio bruto"
-            required
-            error={errors.grossPrice?.message}
-          >
-            <FormMoneyInput
-              id="appointment-price"
-              control={control}
-              name="grossPrice"
-            />
-          </Field>
-          <Field
-            htmlFor="appointment-payment"
-            className="w-full"
-            label="Forma de pago"
-          >
-            <FormSelect
-              id="appointment-payment"
-              control={control}
-              name="paymentMethod"
-              parseValue={(value) => value || null}
-              options={[
-                { value: "", label: "Sin registrar" },
-                ...Object.entries(paymentLabels).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-              ]}
-            />
-          </Field>
-        </div>
-        <label className="col-span-full flex items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="checkbox checkbox-sm checkbox-primary"
-            {...register("maintenance")}
-          />
-          Turno de mantenimiento (informativo)
-        </label>
-
-        <div className="flex w-full flex-col gap-4">
-          {(["discounts", "surcharges"] as const).map((kind) => {
-            const list = kind === "discounts" ? discounts : surcharges;
-            const meta = adjustmentKinds[kind];
-            const label = meta.label;
-            const subtotal =
-              kind === "discounts" ? discountTotal : surchargeTotal;
-            return (
-              <section
-                key={kind}
-                aria-labelledby={`appointment-${kind}`}
-                className="border-base-300 flex w-full flex-col overflow-hidden rounded-xl border bg-white"
-              >
-                <header className="bg-neutral border-base-300 flex w-full items-center gap-3 border-b px-3 py-2.5 text-white">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-lg",
-                      meta.iconClassName,
-                    )}
-                  >
-                    <meta.Icon className="size-4.5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <h3
-                      id={`appointment-${kind}`}
-                      className="text-sm font-semibold"
+            ) : null}
+            {errors.serviceIds ? (
+              <p className="text-error text-xs">{errors.serviceIds.message}</p>
+            ) : null}
+          </fieldset>
+          <fieldset className="col-span-full flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">
+              Quién lo atiende
+            </legend>
+            {isAdmin && employeesQuery.isPending ? (
+              <LoadingSpinner className="size-5" />
+            ) : isAdmin && employeesQuery.isError ? (
+              <ErrorAlert message={getErrorMessage(employeesQuery.error)} />
+            ) : isAdmin ? (
+              staff.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {staff.map((employee) => (
+                    <label
+                      key={employee.id}
+                      className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm"
                     >
-                      {label}
-                    </h3>
-                    <p className="text-xs text-white/50">{meta.hint}</p>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 text-sm font-bold tabular-nums",
-                      subtotal ? meta.amountClassName : "text-base-content/50",
-                    )}
-                  >
-                    {subtotal ? `${meta.sign}${money(subtotal)}` : money(0)}
-                  </span>
-                </header>
-                <div className="flex w-full flex-1 flex-col gap-2 p-3">
-                  {list.fields.length === 0 ? (
-                    <p className="text-base-content/60 text-sm">
-                      Sin {label.toLowerCase()} por ahora.
-                    </p>
-                  ) : null}
-                  {list.fields.map((field, index) => (
-                    <div
-                      key={field.formKey}
-                      className="grid grid-cols-[minmax(0,1fr)_8rem_auto] items-start gap-2"
-                    >
-                      <div>
-                        <Input
-                          aria-label={`Concepto de ${label.toLowerCase()} ${index + 1}`}
-                          placeholder="Concepto"
-                          {...register(`${kind}.${index}.concept`)}
-                        />
-                        {errors[kind]?.[index]?.concept ? (
-                          <p className="text-error text-xs">
-                            {errors[kind]?.[index]?.concept?.message}
-                          </p>
-                        ) : null}
-                      </div>
-                      <div>
-                        <FormMoneyInput
-                          aria-label={`Monto de ${label.toLowerCase()} ${index + 1}`}
-                          aria-invalid={Boolean(errors[kind]?.[index]?.amount)}
-                          control={control}
-                          name={`${kind}.${index}.amount`}
-                        />
-                        {errors[kind]?.[index]?.amount ? (
-                          <p className="text-error text-xs">
-                            {errors[kind]?.[index]?.amount?.message}
-                          </p>
-                        ) : null}
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={`Quitar ${meta.one} ${index + 1}`}
-                        className="btn btn-ghost btn-square text-error"
-                        onClick={() => list.remove(index)}
-                      >
-                        <Trash2Icon className="size-4" />
-                      </button>
-                    </div>
+                      <input
+                        type="checkbox"
+                        className="checkbox checkbox-xs checkbox-primary"
+                        checked={selectedStaff.includes(employee.id)}
+                        onChange={(event) =>
+                          setValue(
+                            "employeeIds",
+                            event.target.checked
+                              ? [...selectedStaff, employee.id]
+                              : selectedStaff.filter(
+                                  (id) => id !== employee.id,
+                                ),
+                          )
+                        }
+                      />
+                      {employee.name}
+                      <span className="text-base-content/60 text-xs">
+                        {employee.detail}
+                      </span>
+                    </label>
                   ))}
-                  <button
-                    type="button"
-                    className="border-base-300 text-primary-ink hover:border-secondary hover:bg-base-200/50 mt-auto flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm font-semibold transition-colors"
-                    onClick={() =>
-                      list.append({ concept: "", amount: Number.NaN })
-                    }
-                  >
-                    <PlusIcon aria-hidden="true" className="size-4" />
-                    Agregar {meta.one}
-                  </button>
                 </div>
-              </section>
-            );
-          })}
-        </div>
-        <div className="col-span-full">
+              ) : (
+                <p className="text-base-content/60 text-sm">
+                  Todavía no cargaste personal. Sumalo en Configuración ›
+                  Personal.
+                </p>
+              )
+            ) : (
+              <p className="text-base-content/70 text-sm">
+                {assigned.length
+                  ? assigned.map((employee) => employee.name).join(", ")
+                  : "Sin asignar."}{" "}
+                Solo un administrador puede cambiar quién atiende el turno.
+              </p>
+            )}
+          </fieldset>
+
+          <div className="flex w-full items-start gap-4">
+            <div className="flex flex-col gap-1.5">
+              <Field
+                htmlFor="appointment-price"
+                label="Precio bruto"
+                required
+                error={errors.grossPrice?.message}
+              >
+                <FormMoneyInput
+                  id="appointment-price"
+                  control={control}
+                  name="grossPrice"
+                />
+              </Field>
+              {lastVisit ? (
+                <p className="text-base-content/70 text-xs">
+                  La última vez se cobró{" "}
+                  <strong className="text-base-content tabular-nums">
+                    {money(lastVisit.grossPrice)}
+                  </strong>
+                  .
+                </p>
+              ) : null}
+            </div>
+            <Field
+              htmlFor="appointment-payment"
+              className="w-full"
+              label="Forma de pago"
+            >
+              <FormSelect
+                id="appointment-payment"
+                control={control}
+                name="paymentMethod"
+                parseValue={(value) => value || null}
+                options={[
+                  { value: "", label: "Sin registrar" },
+                  ...Object.entries(paymentLabels).map(([value, label]) => ({
+                    value,
+                    label,
+                  })),
+                ]}
+              />
+            </Field>
+          </div>
+          <label className="col-span-full flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm checkbox-primary"
+              {...register("maintenance")}
+            />
+            Turno de mantenimiento (informativo)
+          </label>
+
+          <div className="flex w-full flex-col gap-4">
+            {(["discounts", "surcharges"] as const).map((kind) => {
+              const list = kind === "discounts" ? discounts : surcharges;
+              const meta = adjustmentKinds[kind];
+              const label = meta.label;
+              const subtotal =
+                kind === "discounts" ? discountTotal : surchargeTotal;
+              return (
+                <section
+                  key={kind}
+                  aria-labelledby={`appointment-${kind}`}
+                  className="border-base-300 flex w-full flex-col overflow-hidden rounded-xl border bg-white"
+                >
+                  <header className="bg-neutral border-base-300 flex w-full items-center gap-3 border-b px-3 py-2.5 text-white">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                        meta.iconClassName,
+                      )}
+                    >
+                      <meta.Icon className="size-4.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <h3
+                        id={`appointment-${kind}`}
+                        className="text-sm font-semibold"
+                      >
+                        {label}
+                      </h3>
+                      <p className="text-xs text-white/50">{meta.hint}</p>
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-sm font-bold tabular-nums",
+                        subtotal
+                          ? meta.amountClassName
+                          : "text-base-content/50",
+                      )}
+                    >
+                      {subtotal ? `${meta.sign}${money(subtotal)}` : money(0)}
+                    </span>
+                  </header>
+                  <div className="flex w-full flex-1 flex-col gap-2 p-3">
+                    {list.fields.length === 0 ? (
+                      <p className="text-base-content/60 text-sm">
+                        Sin {label.toLowerCase()} por ahora.
+                      </p>
+                    ) : null}
+                    {list.fields.map((field, index) => (
+                      <div
+                        key={field.formKey}
+                        className="grid grid-cols-[minmax(0,1fr)_8rem_auto] items-start gap-2"
+                      >
+                        <div>
+                          <Input
+                            aria-label={`Concepto de ${label.toLowerCase()} ${index + 1}`}
+                            placeholder="Concepto"
+                            {...register(`${kind}.${index}.concept`)}
+                          />
+                          {errors[kind]?.[index]?.concept ? (
+                            <p className="text-error text-xs">
+                              {errors[kind]?.[index]?.concept?.message}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div>
+                          <FormMoneyInput
+                            aria-label={`Monto de ${label.toLowerCase()} ${index + 1}`}
+                            aria-invalid={Boolean(
+                              errors[kind]?.[index]?.amount,
+                            )}
+                            control={control}
+                            name={`${kind}.${index}.amount`}
+                          />
+                          {errors[kind]?.[index]?.amount ? (
+                            <p className="text-error text-xs">
+                              {errors[kind]?.[index]?.amount?.message}
+                            </p>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Quitar ${meta.one} ${index + 1}`}
+                          className="btn btn-ghost btn-square text-error"
+                          onClick={() => list.remove(index)}
+                        >
+                          <Trash2Icon className="size-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="border-base-300 text-primary-ink hover:border-secondary hover:bg-base-200/50 mt-auto flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm font-semibold transition-colors"
+                      onClick={() =>
+                        list.append({ concept: "", amount: Number.NaN })
+                      }
+                    >
+                      <PlusIcon aria-hidden="true" className="size-4" />
+                      Agregar {meta.one}
+                    </button>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+          <Field
+            className="col-span-full"
+            htmlFor="appointment-info"
+            label="Observaciones"
+            error={errors.info?.message}
+          >
+            <Textarea id="appointment-info" {...register("info")} />
+          </Field>
+        </form>
+        <AppointmentTicket
+          pet={petQuery.data}
+          petName={petQuery.data?.name ?? appointment?.petName}
+          clientName={petQuery.data?.clientName ?? appointment?.clientName}
+          datetime={datetime}
+          durationMinutes={duration}
+          services={
+            servicesQuery.data
+              ?.filter((service) => selectedServices.includes(service.id))
+              .map((service) => service.name) ?? []
+          }
+          staff={staff
+            .filter((employee) => selectedStaff.includes(employee.id))
+            .map((employee) => employee.name)}
+        >
           <AppointmentReceipt
             title="Cuenta estimada"
             totalLabel="Total estimado"
@@ -679,16 +770,8 @@ function AppointmentForm({
             net={net}
             paymentMethod={watch("paymentMethod")}
           />
-        </div>
-        <Field
-          className="col-span-full"
-          htmlFor="appointment-info"
-          label="Observaciones"
-          error={errors.info?.message}
-        >
-          <Textarea id="appointment-info" {...register("info")} />
-        </Field>
-      </form>
+        </AppointmentTicket>
+      </div>
     </Modal>
   );
 }
@@ -1072,6 +1155,173 @@ function AppointmentReceipt({
     </section>
   );
 }
+const dayMonthFormat = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "long",
+});
+const ticketDayFormat = new Intl.DateTimeFormat("es-AR", {
+  weekday: "short",
+  day: "numeric",
+  month: "numeric",
+});
+const weightFormat = new Intl.NumberFormat("es-AR", {
+  maximumFractionDigits: 2,
+});
+
+/** One line under the pet picker: what the dog is and when it last came. */
+function PetHint({
+  pet,
+  petError,
+  lastVisit,
+  historyLoaded,
+  historyError,
+}: {
+  pet?: Pet;
+  petError: boolean;
+  lastVisit?: AppointmentSummary;
+  historyLoaded: boolean;
+  historyError: boolean;
+}) {
+  const profile = pet
+    ? [
+        pet.breedName ?? speciesLabels[pet.species],
+        pet.size ? sizeLabels[pet.size].toLowerCase() : null,
+        pet.weight !== null ? `${weightFormat.format(pet.weight)} kg` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : null;
+  const history = lastVisit
+    ? `Último turno el ${dayMonthFormat.format(new Date(lastVisit.datetime))}: ${lastVisit.services.join(", ")}.`
+    : historyError
+      ? "No se pudo revisar su último turno."
+      : historyLoaded
+        ? "Sin turnos en los últimos dos meses."
+        : null;
+  if (!profile && !history && !petError) return null;
+  return (
+    <p className="text-base-content/70 -mt-2 text-xs">
+      {petError ? "No se pudo cargar la ficha. " : null}
+      {profile ? `${profile}. ` : null}
+      {history}
+    </p>
+  );
+}
+
+/**
+ * The appointment as a salon ticket that fills in while the form is completed:
+ * who comes, when, what is done and the estimated bill.
+ */
+function AppointmentTicket({
+  pet,
+  petName,
+  clientName,
+  datetime,
+  durationMinutes,
+  services,
+  staff,
+  children,
+}: {
+  pet?: Pet;
+  petName?: string;
+  clientName?: string;
+  datetime: string;
+  durationMinutes: number;
+  services: string[];
+  staff: string[];
+  /** The estimated bill, under the ticket. */
+  children: ReactNode;
+}) {
+  const start = datetime ? new Date(datetime) : null;
+  const hasStart = Boolean(start && Number.isFinite(start.getTime()));
+  const hasDuration = Number.isInteger(durationMinutes) && durationMinutes > 0;
+  const end =
+    start && hasStart && hasDuration
+      ? new Date(start.getTime() + durationMinutes * 60_000)
+      : null;
+  return (
+    <aside
+      aria-label="Resumen del turno"
+      className="flex flex-col gap-3 lg:sticky lg:top-0 lg:w-80 lg:shrink-0"
+    >
+      <section className="border-base-300 flex flex-col gap-4 rounded-xl border bg-white p-4">
+        <div className="text-base-content/70 flex items-baseline justify-between gap-3 text-xs font-semibold">
+          <span>Turno</span>
+          <span className="tabular-nums first-letter:uppercase">
+            {start && hasStart ? ticketDayFormat.format(start) : "Sin fecha"}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-xl font-bold">
+            {petName ?? "Sin mascota"}
+          </p>
+          {clientName ? (
+            <p className="text-base-content/70 truncate text-sm">
+              de {clientName}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2.5 text-2xl font-bold tabular-nums">
+          <span>{start && hasStart ? timeFormat.format(start) : "--:--"}</span>
+          <span
+            aria-hidden="true"
+            className="border-base-300 flex-1 border-t-2 border-dashed"
+          />
+          <span className="text-base-content/60">
+            {end ? timeFormat.format(end) : "--:--"}
+          </span>
+        </div>
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {services.length ? (
+            services.map((service) => (
+              <li key={service} className="flex items-center gap-2">
+                <ScissorsIcon
+                  aria-hidden="true"
+                  className="text-primary size-3.5 shrink-0"
+                />
+                {service}
+              </li>
+            ))
+          ) : (
+            <li className="text-base-content/60">Sin servicios todavía</li>
+          )}
+          {staff.map((name) => (
+            <li
+              key={name}
+              className="text-base-content/70 flex items-center gap-2"
+            >
+              <UserRoundIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              {name}
+            </li>
+          ))}
+        </ul>
+        {pet?.allergy || pet?.info ? (
+          <div
+            className={cn(
+              "flex flex-col gap-1.5 rounded-lg px-3 py-2.5 text-sm",
+              pet.allergy ? "bg-warning/10" : "bg-base-200",
+            )}
+          >
+            {pet.allergy ? (
+              <span className="text-warning-ink flex items-center gap-1.5 text-xs font-semibold">
+                <CircleAlertIcon aria-hidden="true" className="size-3.5" />
+                Tiene alergias
+              </span>
+            ) : null}
+            {pet.info ? (
+              <p className="line-clamp-3 whitespace-pre-wrap">{pet.info}</p>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+      {children}
+      <p className="text-base-content/60 text-xs">
+        El ticket se completa a medida que cargás el turno.
+      </p>
+    </aside>
+  );
+}
+
 export type AppointmentAction = "complete" | "reopen" | "cancel" | "delete";
 
 // Reopening leads back to "Agendado", so it takes that state's amber tone.
@@ -1195,7 +1445,7 @@ export function AppointmentActionModal({
             </>
           ) : null}
         </ModalSummary>
-        <p className="text-balance">{descriptions[action]}</p>
+        <InfoNote className="text-left">{descriptions[action]}</InfoNote>
         {action === "cancel" ? (
           <label className="text-base-content flex flex-col gap-2 text-left text-sm font-medium">
             Motivo (opcional)

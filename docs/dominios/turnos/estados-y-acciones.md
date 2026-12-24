@@ -8,7 +8,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentState.java
 backend_ref: 0f52ed1
-verificado: 2026-12-14
+verificado: 2026-12-21
 ---
 
 # Estados y acciones de un turno

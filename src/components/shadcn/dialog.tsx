@@ -54,7 +54,10 @@ function DialogContent({
 }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="bg-neutral/60 fixed inset-0 z-50 backdrop-blur-[2px] focus-visible:outline-none" />
+      {/* No backdrop blur: a full-screen backdrop-filter is recomputed on
+          every frame anything moves (scrolling the dialog, a button's hover
+          spring, a pulsing skeleton behind it), which made dialogs stutter. */}
+      <RadixDialog.Overlay className="bg-neutral/65 fixed inset-0 z-50 focus-visible:outline-none" />
       <RadixDialog.Content
         ref={ref}
         className={cn(

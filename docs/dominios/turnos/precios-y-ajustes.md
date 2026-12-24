@@ -8,7 +8,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/appointment/Appointment.java
   - backend:src/main/java/com/peluqueria/turnos/appointment/AppointmentService.java
 backend_ref: 0f52ed1
-verificado: 2026-12-14
+verificado: 2026-12-21
 ---
 
 # Precios y ajustes de un turno
@@ -20,6 +20,7 @@ verificado: 2026-12-14
 - Descuentos y recargos son **montos fijos en pesos**, no porcentajes. Cada uno lleva concepto obligatorio (1 a 100 caracteres) y monto de 0,01 a 9.999.999.999,99.
 - Neto = bruto − descuentos + recargos. **Lo calcula el backend**, redondeado a 2 decimales. Si queda negativo responde 422 "Los descuentos superan el precio del turno".
 - El frontend valida lo mismo antes de enviar (en centavos enteros). El error se muestra en el campo "Precio bruto", no en la fila del ajuste.
+- Debajo de "Precio bruto", el modal muestra cuánto se cobró en el último turno de la mascota (ver `fechas-y-calendario.md`, rangos). Es solo una referencia: no completa el campo ni sugiere precios por servicio.
 - El "Total estimado" del modal es solo una vista previa con aritmética de punto flotante. La validación que vale es la del schema y la del backend.
 
 ## Cómo se envían los ajustes al editar

@@ -8,7 +8,7 @@ fuentes:
   - src/features/appointments/requests.ts
   - src/features/appointments/schemas.ts
   - src/components/modals/appointments.tsx
-verificado: 2026-12-14
+verificado: 2026-12-21
 ---
 
 # Horarios, capacidad, duración y personal del turno
