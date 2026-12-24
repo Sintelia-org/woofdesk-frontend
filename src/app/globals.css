@@ -41,6 +41,8 @@
 }
 
 @theme {
+  /* Plain white behind every view, under the paw trail. */
+  --color-canvas: #ffffff;
   --font-sans:
     var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -248,17 +250,6 @@
   &::-moz-progress-bar {
     background-color: currentColor;
   }
-}
-
-/* Bath bubble: a faint ring with a highlight. */
-@utility bubble {
-  border-radius: 9999px;
-  border: 1.5px solid color-mix(in oklab, var(--color-primary) 24%, transparent);
-  background: radial-gradient(
-    circle at 32% 28%,
-    var(--color-base-100) 0 11%,
-    transparent 12%
-  );
 }
 
 @layer base {

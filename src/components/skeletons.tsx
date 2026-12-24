@@ -1,6 +1,6 @@
 import { TableLoading } from "@/components/table";
 import { cn } from "@/lib/cn";
-import { BubbleCluster, PawTrail } from "./backdrop";
+import { PawTrail } from "./backdrop";
 
 const gridPageClassName =
   "grid-page flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8";
@@ -245,7 +245,6 @@ export function RouteSkeleton({ pathname }: { pathname: string }) {
       className={scrolls ? scrollPageClassName : gridPageClassName}
     >
       <PawTrail className="text-secondary/25 absolute bottom-6 left-6 -z-10" />
-      <BubbleCluster className="absolute top-4 right-6 -z-10" />
       <span className="sr-only">Cargando vista…</span>
       <HeaderSkeleton
         button={!isSettings && config.button}
