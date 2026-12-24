@@ -298,7 +298,8 @@ function AppointmentForm({
     retry: false,
   });
   // The API caps date ranges at 62 days, so the last visit is only looked up
-  // within that window.
+  // within that window. Only completed appointments count: a past one that was
+  // never closed may not have happened, and nothing was charged for it.
   const historyQuery = useQuery<
     Awaited<ReturnType<typeof getAppointments>>,
     ServerError
@@ -309,6 +310,7 @@ function AppointmentForm({
         from: format(addDays(new Date(), -61), "yyyy-MM-dd"),
         to: format(new Date(), "yyyy-MM-dd"),
         petId,
+        state: "COMPLETED",
       }),
     enabled: Boolean(orgId) && petId > 0,
     retry: false,
@@ -316,9 +318,7 @@ function AppointmentForm({
   const lastVisit = historyQuery.data
     ?.filter(
       (item) =>
-        item.state !== "CANCELLED" &&
-        item.id !== appointment?.id &&
-        new Date(item.datetime) < new Date(),
+        item.id !== appointment?.id && new Date(item.datetime) < new Date(),
     )
     .reduce<
       AppointmentSummary | undefined
@@ -596,7 +596,7 @@ function AppointmentForm({
                 <p className="text-base-content/70 text-xs">
                   La última vez se cobró{" "}
                   <strong className="text-base-content tabular-nums">
-                    {money(lastVisit.grossPrice)}
+                    {money(lastVisit.netPrice)}
                   </strong>
                   .
                 </p>
@@ -1196,7 +1196,7 @@ function PetHint({
     : historyError
       ? "No se pudo revisar su último turno."
       : historyLoaded
-        ? "Sin turnos en los últimos dos meses."
+        ? "Sin turnos completados en los últimos dos meses."
         : null;
   if (!profile && !history && !petError) return null;
   return (
