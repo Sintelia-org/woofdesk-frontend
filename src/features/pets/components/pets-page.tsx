@@ -20,6 +20,7 @@ import {
   TogglePetModal,
   PetDetailsModal,
 } from "@/components/modals/pets";
+import { PetsSummary } from "@/features/pets/components/pets-summary";
 import { getPets } from "@/features/pets/requests";
 import { type Pet, sizeLabels } from "@/features/pets/schemas";
 import { useSession } from "@/features/session/session.client";
@@ -147,6 +148,9 @@ export function PetsPage() {
             : undefined
         }
       />
+      <AppearItem className="shrink-0">
+        <PetsSummary />
+      </AppearItem>
       <SearchToolbar
         value={filter}
         placeholder="Buscar mascota…"

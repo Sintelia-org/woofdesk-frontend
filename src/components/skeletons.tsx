@@ -12,6 +12,8 @@ type RouteSkeletonConfig = {
   filters?: number;
   button?: boolean;
   toolbar?: boolean;
+  /** Totals shown between the header and the toolbar. */
+  summary?: "figures" | "sizes";
   cards?: { count: number; className: string };
 };
 
@@ -21,14 +23,21 @@ type RouteSkeletonConfig = {
 const routeSkeletons: Record<string, RouteSkeletonConfig> = {
   dashboard: { body: "dashboard", button: true },
   turnos: { body: "calendar", toolbar: true, filters: 2 },
-  mascotas: { body: "table", toolbar: true, filters: 1, button: true },
-  clientes: { body: "table", toolbar: true, filters: 1, button: true },
-  servicios: {
-    body: "cards",
+  mascotas: {
+    body: "table",
     toolbar: true,
+    filters: 1,
     button: true,
-    cards: { count: 6, className: "sm:grid-cols-2 xl:grid-cols-3" },
+    summary: "sizes",
   },
+  clientes: {
+    body: "table",
+    toolbar: true,
+    filters: 1,
+    button: true,
+    summary: "figures",
+  },
+  servicios: { body: "table", toolbar: true, button: true },
   razas: { body: "table", toolbar: true },
   personal: { body: "table", toolbar: true, filters: 1, button: true },
   usuarios: { body: "table", toolbar: true, filters: 1, button: true },
@@ -94,6 +103,40 @@ export function ToolbarSkeleton({ filters = 0 }: { filters?: number }) {
       {Array.from({ length: filters }, (_, index) => (
         <Bone key={index} className="h-9 w-40" />
       ))}
+    </div>
+  );
+}
+
+/** The clients' inline totals: three figures split by rules. */
+export function FiguresSkeleton() {
+  return (
+    <div className="flex shrink-0 items-center">
+      {Array.from({ length: 3 }, (_, index) => (
+        <div
+          key={index}
+          className="border-base-300 flex flex-col gap-2 pr-7 not-first:border-l not-first:pl-7"
+        >
+          <Bone className="h-7 w-14" />
+          <Bone className="h-3 w-24 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The pets' summary: the active total beside the bar by size. */
+export function SizeSummarySkeleton() {
+  return (
+    <div className="border-base-300 bg-base-100 rounded-box flex shrink-0 flex-wrap items-center gap-x-8 gap-y-4 border px-5 py-4.5">
+      <div className="flex flex-col gap-2">
+        <Bone className="h-8 w-14" />
+        <Bone className="h-3 w-36 rounded-full" />
+      </div>
+      <div className="flex min-w-64 flex-1 flex-col gap-3">
+        <Bone className="h-3.5 w-20 rounded-full" />
+        <Bone className="h-3.5 w-full rounded-full" />
+        <Bone className="h-3 w-3/4 rounded-full" />
+      </div>
     </div>
   );
 }
@@ -284,6 +327,8 @@ export function SettingsTabSkeleton({ pathname }: { pathname: string }) {
 function ContentSkeleton({ config }: { config: RouteSkeletonConfig }) {
   return (
     <>
+      {config.summary === "figures" ? <FiguresSkeleton /> : null}
+      {config.summary === "sizes" ? <SizeSummarySkeleton /> : null}
       {config.toolbar ? <ToolbarSkeleton filters={config.filters} /> : null}
       {config.body === "dashboard" ? (
         <DashboardSkeleton />

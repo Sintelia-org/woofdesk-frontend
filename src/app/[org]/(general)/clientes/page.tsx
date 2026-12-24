@@ -16,6 +16,7 @@ import {
   type DataPerPage,
 } from "@/components/table";
 import { ClientModal, ToggleClientModal } from "@/components/modals/clients";
+import { ClientsSummary } from "@/features/clients/components/clients-summary";
 import { getClients } from "@/features/clients/requests";
 import { type Client } from "@/features/clients/schemas";
 import { useSession } from "@/features/session/session.client";
@@ -109,6 +110,9 @@ export default function ClientsPage() {
             : undefined
         }
       />
+      <AppearItem className="shrink-0">
+        <ClientsSummary />
+      </AppearItem>
       <SearchToolbar
         value={filter}
         placeholder="Buscar cliente…"

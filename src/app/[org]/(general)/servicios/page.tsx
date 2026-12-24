@@ -1,23 +1,24 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { PlusIcon, SparklesIcon, ScissorsIcon } from "lucide-react";
+import { SparklesIcon } from "lucide-react";
 import { GeneralHeader } from "@/components/header";
-import { Button } from "@/components/shadcn/button";
 import { SearchToolbar, ActionButtons } from "@/components/entity-ui";
-import { ErrorState } from "@/components/error";
-import { HangingSign } from "@/components/hanging-sign";
-import { AppearArticle, AppearGroup, AppearList } from "@/components/appear";
+import { AppearGroup, AppearItem } from "@/components/appear";
+import { InfoNote } from "@/components/banner";
+import { TableWorking, type TableColumn } from "@/components/table";
 import { ServiceModal } from "@/components/modals/services";
-import { CardsSkeleton } from "@/components/skeletons";
 import { getServices } from "@/features/services/requests";
 import type { Service } from "@/features/services/schemas";
 import { useSession } from "@/features/session/session.client";
 import type { ServerError } from "@/lib/types";
-import { InfoNote } from "@/components/banner";
+
+const PAGE_SIZE = 20;
+
 export default function ServicesPage() {
   const session = useSession();
   const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(1);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [serviceToUpdate, setServiceToUpdate] = useState<Service>();
   const servicesQuery = useQuery<
@@ -31,6 +32,33 @@ export default function ServicesPage() {
     refetchOnWindowFocus: false,
   });
   const canWrite = session.data?.role === "ADMIN";
+  const columns: TableColumn<Service>[] = [
+    { label: "Servicio", key: "name", width: "1fr" },
+    {
+      label: "Descripción",
+      key: "info",
+      render: (service) =>
+        service.info ? (
+          <span className="line-clamp-2">{service.info}</span>
+        ) : (
+          "—"
+        ),
+      width: "2fr",
+    },
+    ...(canWrite
+      ? [
+          {
+            label: "Acciones",
+            key: "actions",
+            sortable: false,
+            render: (service: Service) => (
+              <ActionButtons onEdit={() => setServiceToUpdate(service)} />
+            ),
+            width: "90px",
+          },
+        ]
+      : []),
+  ];
   return (
     <AppearGroup className="grid-page flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8">
       <GeneralHeader
@@ -49,67 +77,40 @@ export default function ServicesPage() {
       />
       <SearchToolbar
         value={filter}
-        onChange={setFilter}
+        onChange={(value) => {
+          setFilter(value);
+          setPage(1);
+        }}
         placeholder="Buscar servicio…"
       />
       <InfoNote className="max-w-3xl">
         El precio de cada servicio se define al agendar el turno.
       </InfoNote>
-
-      {servicesQuery.isPending ? (
-        <CardsSkeleton
-          count={6}
-          className="min-h-0 flex-1 overflow-hidden sm:grid-cols-2 xl:grid-cols-3"
-        />
-      ) : servicesQuery.isError ? (
-        <ErrorState
+      <AppearItem className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <TableWorking<Service>
+          fixedLastColumn={canWrite}
+          ariaLabel="Catálogo de servicios"
+          itemLabel="servicios"
+          addButtonLabel="Agregar servicio"
+          searchInput={filter}
+          emptySign="Sin servicios"
+          emptyText="Agregá tus servicios para poder sumarlos a cada turno."
+          columns={columns}
+          data={servicesQuery.data?.slice(
+            (page - 1) * PAGE_SIZE,
+            page * PAGE_SIZE,
+          )}
+          loading={servicesQuery.isPending}
           error={servicesQuery.error}
-          retry={() => {
-            void servicesQuery.refetch();
+          pagination={{
+            page,
+            limit: PAGE_SIZE,
+            total: servicesQuery.data?.length ?? 0,
+            setPage,
           }}
+          onAdd={canWrite ? () => setIsCreateModalOpen(true) : undefined}
         />
-      ) : servicesQuery.data?.length ? (
-        <AppearList className="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
-          {servicesQuery.data.map((service) => (
-            <AppearArticle
-              key={service.id}
-              className="border-base-300 bg-base-100 rounded-box flex flex-col gap-4 border p-5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="bg-accent/20 text-success flex size-11 items-center justify-center rounded-xl">
-                  <ScissorsIcon className="size-5" />
-                </span>
-                <ActionButtons
-                  onEdit={
-                    canWrite ? () => setServiceToUpdate(service) : undefined
-                  }
-                />
-              </div>
-              <h2 className="text-lg font-bold">{service.name}</h2>
-              {service.info ? (
-                <p className="text-base-content/70 text-sm whitespace-pre-wrap">
-                  {service.info}
-                </p>
-              ) : null}
-            </AppearArticle>
-          ))}
-        </AppearList>
-      ) : (
-        <div className="border-base-300 bg-base-100 rounded-box flex flex-col items-center gap-4 border p-10 text-center">
-          {!filter ? <HangingSign label="Sin servicios" /> : null}
-          <p className="text-base-content/70">
-            {filter
-              ? `Ningún servicio coincide con "${filter}". Probá con otra palabra.`
-              : "Agregá tus servicios para poder sumarlos a cada turno."}
-          </p>
-          {!filter && canWrite ? (
-            <Button size="sm" onClick={() => setIsCreateModalOpen(true)}>
-              <PlusIcon className="size-4" aria-hidden="true" />
-              Agregar servicio
-            </Button>
-          ) : null}
-        </div>
-      )}
+      </AppearItem>
       {isCreateModalOpen ? (
         <ServiceModal isOpen onClose={() => setIsCreateModalOpen(false)} />
       ) : null}
