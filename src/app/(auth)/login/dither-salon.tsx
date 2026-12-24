@@ -13,25 +13,24 @@ const steps = [
   {
     label: "Juego",
     caption: "Antes de entrar",
-    hint: "Hacé clic en el piso para tirarle la pelota.",
+    hint: "Hacé clic y salta de alegría.",
   },
   {
     label: "Baño",
     caption: "Shampoo y espuma",
-    hint: "Pasá el mouse por las burbujas para reventarlas.",
+    hint: "Pasá el mouse por las burbujas para reventarlas; hacé clic y se sacude la espuma.",
   },
   {
     label: "Secado",
     caption: "Secador y cepillo",
-    hint: "Mové el mouse para apuntar el secador; hacé clic y se sacude.",
+    hint: "Hacé clic y se sacude de la cabeza a la cola.",
   },
   {
     label: "Espejo",
     caption: "Listo para volver",
-    hint: "Hacé clic para que gire contento frente al espejo.",
+    hint: "Hacé clic y le guiña al espejo.",
   },
 ] as const;
-const STEP_MS = 7000;
 
 const paletteTokens: Record<keyof SalonPalette, string> = {
   neutral: "--color-neutral",
@@ -62,8 +61,10 @@ function readPalette(): SalonPalette {
 
 /**
  * A grooming appointment in four dithered 3D scenes (play, bath, drying,
- * mirror) that react to the pointer. The canvas is decorative; the timeline
- * and hint carry the same information for assistive technology.
+ * mirror) acted out by a golden retriever. The engine owns the clock and
+ * reports scene changes and progress; the pointer holds the current scene.
+ * The canvas is decorative; the timeline and hint carry the same information
+ * for assistive technology.
  */
 export function DitherSalon({
   mood,
@@ -74,9 +75,11 @@ export function DitherSalon({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const salonRef = useRef<Salon | null>(null);
-  const latest = useRef({ step: 0, mood });
+  // Progress changes every frame: it is written to the active pill directly
+  // instead of going through React state.
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const latest = useRef({ step: 0, mood, hold: false });
   const [step, setStep] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
   const reducedMotion = useReducedMotion() ?? false;
 
@@ -89,9 +92,17 @@ export function DitherSalon({
     void import("./salon-3d")
       .then(({ createSalon }) => {
         if (cancelled) return;
-        const salon = createSalon(canvas, readPalette(), () => reduce.matches);
-        salon.setStep(latest.current.step);
+        const salon = createSalon(canvas, readPalette(), {
+          step: latest.current.step,
+          reducedMotion: () => reduce.matches,
+          onStep: setStep,
+          onProgress: (fraction) => {
+            if (progressRef.current)
+              progressRef.current.style.scale = `${fraction} 1`;
+          },
+        });
         salon.setMood(latest.current.mood);
+        salon.setHold(latest.current.hold);
         salonRef.current = salon;
       })
       // Without WebGL the panel keeps its plain background.
@@ -105,35 +116,30 @@ export function DitherSalon({
 
   useEffect(() => {
     latest.current.step = step;
-    salonRef.current?.setStep(step);
+    salonRef.current?.goTo(step);
   }, [step]);
   useEffect(() => {
     latest.current.mood = mood;
     salonRef.current?.setMood(mood);
   }, [mood]);
 
-  // Scenes advance on their own unless the pointer is playing with one.
-  useEffect(() => {
-    if (paused || reducedMotion) return;
-    const timer = setTimeout(
-      () => setStep((current) => (current + 1) % steps.length),
-      STEP_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [step, paused, reducedMotion]);
+  const holdScene = (hold: boolean) => {
+    latest.current.hold = hold;
+    salonRef.current?.setHold(hold);
+  };
 
   return (
     <section
       aria-label="Un turno en la peluquería"
       className={cn("bg-neutral relative overflow-hidden", className)}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
+      onPointerEnter={() => holdScene(true)}
+      onPointerLeave={() => holdScene(false)}
     >
       <canvas
         ref={canvasRef}
         aria-hidden="true"
         className={cn(
-          "absolute inset-0 size-full cursor-pointer touch-none [image-rendering:pixelated]",
+          "absolute inset-0 size-full cursor-pointer [image-rendering:pixelated]",
           failed && "hidden",
         )}
       />
@@ -166,12 +172,8 @@ export function DitherSalon({
                       <span className="bg-primary absolute inset-0" />
                     ) : active ? (
                       <span
-                        key={step}
-                        style={{ animationDuration: `${STEP_MS}ms` }}
-                        className={cn(
-                          "animate-step-progress bg-primary absolute inset-0 origin-left",
-                          paused && "[animation-play-state:paused]",
-                        )}
+                        ref={progressRef}
+                        className="bg-primary absolute inset-0 origin-left scale-x-0"
                       />
                     ) : null}
                   </span>

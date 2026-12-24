@@ -150,18 +150,6 @@
   --animate-route-progress: route-progress 8s cubic-bezier(0.1, 0.7, 0.3, 1)
     forwards;
 
-  /* Login salon: fills the active step's pill while that scene plays. */
-  --animate-step-progress: step-progress var(--step-duration, 6.5s) linear
-    forwards;
-  @keyframes step-progress {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-
   @keyframes route-progress {
     from {
       transform: scaleX(0.08);
