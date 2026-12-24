@@ -7,6 +7,7 @@ fuentes:
   - src/features/dashboard/pending-queue.tsx
   - src/features/dashboard/daily-income-chart.tsx
   - src/features/dashboard/panel.tsx
+  - src/features/dashboard/rolling-number.tsx
   - src/features/dashboard/example-data.ts
   - src/features/dashboard/example-agenda.ts
   - src/features/schedule/availability.ts
@@ -21,7 +22,7 @@ verificado: 2026-12-21
 
 1. Encabezado con el selector de fecha (define el mes) y "Nuevo turno".
 2. Aviso del onboarding, si corresponde.
-3. Los 4 totales del mes: "Ganancia del mes" como tarjeta destacada (fondo oscuro, barra con la parte que viene de turnos y la de ventas) y las otras tres con el mismo degradé suave. Todas compactas y alineadas a la izquierda: ícono de color (sin fondo) y título, debajo el valor y debajo el detalle.
+3. Los 4 totales del mes: "Ganancia del mes" como tarjeta destacada (fondo oscuro, barra con la parte que viene de turnos y la de ventas) y las otras tres con el mismo degradé suave. Todas compactas y alineadas a la izquierda: ícono de color (sin fondo) y título, debajo el valor, y el detalle ("completados y programados", "ventas en el petshop", etc.) al pie de la tarjeta, así queda alineado en toda la fila.
 4. Los paneles del día, en filas de cinco columnas:
    - Fila 1: "Próximos turnos" (dos columnas) | "Para resolver" (tres).
    - Fila 2: "¿Cuándo hay lugar?" a lo ancho.

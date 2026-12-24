@@ -128,7 +128,10 @@ function MetricCard({
           <p className="text-2xl leading-tight font-bold tracking-tight">
             <RollingNumber value={value} />
           </p>
-          <p className="text-base-content/70 [&_strong]:text-base-content text-xs">
+          {/* Pinned to the card's bottom: cards in a row stretch to the
+              tallest one (the dark "Ganancia del mes"), so the details line
+              up along the row's foot. */}
+          <p className="text-base-content/70 [&_strong]:text-base-content mt-auto pt-1 text-xs">
             {detail}
           </p>
         </>
