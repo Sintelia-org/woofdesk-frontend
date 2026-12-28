@@ -30,6 +30,7 @@ import {
 } from "@/components/shadcn/dropdown";
 import { assignEmployees } from "@/features/appointments/requests";
 import type { AppointmentSummary } from "@/features/appointments/schemas";
+import type { EmployeeOption } from "@/features/employees/schemas";
 import { cn } from "@/lib/cn";
 import { useSession } from "@/features/session/session.client";
 import { getErrorMessage } from "@/lib/query";
@@ -37,7 +38,7 @@ import { busyWith, type PendingItem } from "./agenda-insights";
 import { capitalize } from "./format";
 import { Panel } from "./panel";
 
-type Staff = { id: number; name: string };
+type Staff = Pick<EmployeeOption, "id" | "name">;
 type Kind = PendingItem["kind"];
 
 const pendingStyles: Record<
@@ -103,17 +104,19 @@ function rowDetail(item: PendingItem, now: Date) {
 function AssignMenu({
   appointment,
   employees,
+  employeesFailed,
   appointments,
 }: {
   appointment: AppointmentSummary;
   employees: Staff[] | undefined;
+  employeesFailed: boolean;
   appointments: AppointmentSummary[];
 }) {
   const orgId = useSession().data?.orgId;
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (employee: Staff) =>
-      assignEmployees(appointment.id, [employee]),
+      assignEmployees(appointment.id, [employee.id]),
     onSuccess: async (_, employee) => {
       await queryClient.invalidateQueries({
         queryKey: ["appointments", orgId],
@@ -148,7 +151,11 @@ function AssignMenu({
           {time(appointment.endsAt)}
         </DropdownLabel>
         {!employees ? (
-          <DropdownItem disabled>Cargando el personal…</DropdownItem>
+          <DropdownItem disabled>
+            {employeesFailed
+              ? "No se pudo cargar el personal."
+              : "Cargando el personal…"}
+          </DropdownItem>
         ) : !options.length ? (
           <DropdownItem disabled>No hay personal activo.</DropdownItem>
         ) : (
@@ -220,12 +227,14 @@ export function PendingQueue({
   now,
   isAdmin,
   employees,
+  employeesFailed,
   appointments,
 }: {
   items: PendingItem[];
   now: Date;
   isAdmin: boolean;
   employees: Staff[] | undefined;
+  employeesFailed: boolean;
   appointments: AppointmentSummary[];
 }) {
   const [filter, setFilter] = useState<Kind | "all">("all");
@@ -357,6 +366,7 @@ export function PendingQueue({
                 <AssignMenu
                   appointment={appointment}
                   employees={employees}
+                  employeesFailed={employeesFailed}
                   appointments={appointments}
                 />
               ) : item.kind === "outside" ? (

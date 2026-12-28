@@ -50,9 +50,12 @@ export function PetsSummary() {
       </p>
     );
 
-  const { active, inactive, bySize } = summaryQuery.data;
-  const counted = sizeSegments.reduce((sum, size) => sum + bySize[size.key], 0);
-  const segments = sizeSegments.filter((size) => bySize[size.key] > 0);
+  const { active, inactive, activeBySize } = summaryQuery.data;
+  const counted = sizeSegments.reduce(
+    (sum, size) => sum + activeBySize[size.key],
+    0,
+  );
+  const segments = sizeSegments.filter((size) => activeBySize[size.key] > 0);
   return (
     <section
       aria-label="Resumen de mascotas"
@@ -73,7 +76,7 @@ export function PetsSummary() {
           <div
             role="img"
             aria-label={`Mascotas activas por tamaño: ${segments
-              .map((size) => `${size.label} ${bySize[size.key]}`)
+              .map((size) => `${size.label} ${activeBySize[size.key]}`)
               .join(", ")}`}
             className="flex h-3.5 gap-0.75"
           >
@@ -85,7 +88,7 @@ export function PetsSummary() {
                   size.className,
                 )}
                 // Each segment's share of the bar is data, not a design value.
-                style={{ flexGrow: bySize[size.key], flexBasis: 0 }}
+                style={{ flexGrow: activeBySize[size.key], flexBasis: 0 }}
               />
             ))}
           </div>
@@ -103,11 +106,11 @@ export function PetsSummary() {
               />
               {size.label}
               <strong className="text-base-content tabular-nums">
-                {bySize[size.key]}
+                {activeBySize[size.key]}
               </strong>
               {counted ? (
                 <span className="tabular-nums">
-                  {percent.format(bySize[size.key] / counted)}
+                  {percent.format(activeBySize[size.key] / counted)}
                 </span>
               ) : null}
             </li>

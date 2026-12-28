@@ -8,12 +8,13 @@ fuentes:
   - src/features/dashboard/daily-income-chart.tsx
   - src/features/dashboard/panel.tsx
   - src/features/dashboard/rolling-number.tsx
-  - src/features/dashboard/example-data.ts
+  - src/features/sales/requests.ts
+  - src/components/modals/sales.tsx
   - src/features/dashboard/example-agenda.ts
   - src/features/schedule/availability.ts
   - src/components/date.tsx
   - src/features/session/session.common.ts
-verificado: 2026-12-21
+verificado: 2026-12-28
 ---
 
 # Resumen (dashboard)
@@ -22,7 +23,7 @@ verificado: 2026-12-21
 
 1. Encabezado con el selector de fecha (define el mes) y "Nuevo turno".
 2. Aviso del onboarding, si corresponde.
-3. Los 4 totales del mes: "Ganancia del mes" como tarjeta destacada (fondo oscuro, barra con la parte que viene de turnos y la de ventas) y las otras tres con el mismo degradé suave. Todas compactas y alineadas a la izquierda: ícono de color (sin fondo) y título, debajo el valor, y el detalle ("completados y programados", "ventas en el petshop", etc.) al pie de la tarjeta, así queda alineado en toda la fila.
+3. Los 4 totales del mes: "Ganancia del mes" como tarjeta destacada (fondo oscuro, barra con la parte que viene de turnos y la de ventas) y las otras tres con el mismo degradé suave. Todas compactas y alineadas a la izquierda: ícono de color (sin fondo) y título, debajo el valor, y el detalle ("completados y programados", "Ver N ventas del petshop", etc.) al pie de la tarjeta, así queda alineado en toda la fila.
 4. Los paneles del día, en filas de cinco columnas:
    - Fila 1: "Próximos turnos" (dos columnas) | "Para resolver" (tres).
    - Fila 2: "¿Cuándo hay lugar?" a lo ancho.
@@ -33,30 +34,32 @@ Las columnas dependen del ancho del contenido (container queries sobre la págin
 
 El selector de fecha solo cambia los totales y el gráfico. Los paneles del día siempre muestran hoy.
 
-## Qué es real y qué es de ejemplo
+## De dónde sale cada dato
 
-El backend no tiene endpoints de ventas, caja, reportes, horas trabajadas ni recordatorios. Se decidió mostrar datos de ejemplo fijos hasta que existan. **No inventes endpoints para estos datos.**
+Todo es real. No hay caja, reportes, productos ni recordatorios en el backend. **No inventes endpoints para eso.**
 
-| Dato                                                                   | Origen                                                                                                                           |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Turnos del mes (completados y programados)                             | Real: turnos del mes elegido                                                                                                     |
-| Ganancia de turnos                                                     | Real: suma de `netPrice` de los completados                                                                                      |
-| Días con turnos                                                        | Real                                                                                                                             |
-| Gráfico diario (ganancia, completados, programados)                    | Real                                                                                                                             |
-| Ganancia por ventas y cantidad de ventas                               | **Ejemplo fijo** (`example-data.ts`)                                                                                             |
-| Horas trabajadas                                                       | **Ejemplo fijo**                                                                                                                 |
-| Paneles del día (agenda, lugares libres, pendientes)                   | Turnos reales, con duración, personal, cancelación y horarios **simulados** (ver `docs/dominios/turnos/horarios-y-capacidad.md`) |
-| Hora de salida de los turnos (en el detalle)                           | `endsAt` del turno: duración **simulada**                                                                                        |
-| Botón "Enviar recordatorio" (campana de cada fila y botón del detalle) | Deshabilitado ("Próximamente")                                                                                                   |
+| Dato                                                                   | Origen                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Turnos del mes (completados y programados)                             | Turnos del mes elegido                                                           |
+| Ganancia de turnos                                                     | Suma de `netPrice` de los completados                                            |
+| Días con turnos                                                        | Días con algún completado                                                        |
+| Gráfico diario (ganancia, completados, programados)                    | Solo turnos; las ventas no entran en el gráfico                                  |
+| Ganancia por ventas y cantidad de ventas                               | `GET /api/sales` del mes elegido (ver `docs/dominios/ventas.md`)                 |
+| Horas trabajadas                                                       | Suma de `durationMinutes` de los completados del mes. No es la suma por empleado |
+| Paneles del día (agenda, lugares libres, pendientes)                   | Turnos, horario, días sin atención y `GET /api/employees/options`                |
+| Hora de salida de los turnos (en el detalle)                           | `endsAt` del turno                                                               |
+| Botón "Enviar recordatorio" (campana de cada fila y botón del detalle) | Deshabilitado ("Próximamente")                                                   |
 
-Los turnos cancelados (simulados) no cuentan como completados ni como programados, y no ocupan lugar.
+Los turnos cancelados no cuentan como completados ni como programados, y no ocupan lugar.
+
+Si las ventas no cargan, la tarjeta destacada pasa a llamarse "Ganancia del mes, solo turnos" y avisa que faltan las ventas; la de ventas muestra "–" con "Reintentar". Mientras cargan, las dos quedan en carga. Nunca mostrar una suma parcial como total.
 
 ### Agenda de ejemplo (para revisar el diseño)
 
-Con `SHOW_EXAMPLE_AGENDA = true` en `example-agenda.ts`, el Resumen no pide turnos, horario ni personal a la API: usa una agenda inventada, armada alrededor de la fecha de hoy. Arriba aparece el aviso "Datos de ejemplo".
+Está apagada. Con `SHOW_EXAMPLE_AGENDA = true` en `example-agenda.ts`, el Resumen no pide turnos, horario ni personal a la API: usa una agenda inventada, armada alrededor de la fecha de hoy. Arriba aparece el aviso "Datos de ejemplo". Las ventas siguen siendo las reales.
 
 - Cubre 40 días atrás y 31 adelante: totales, gráfico, "Próximos turnos" con superposiciones que llenan la capacidad, un turno cancelado y un bloqueo de 13 a 14, un feriado en 3 días y los tres tipos de "Para resolver".
-- Horario: lunes a viernes de 9 a 18, sábados de 9 a 13, domingos cerrado, capacidad 2. Personal: Sofía, Nico y Valen (solo lo ve el ADMIN, como con datos reales).
+- Horario: lunes a viernes de 9 a 18, sábados de 9 a 13, domingos cerrado, capacidad 2. Personal: Sofía, Nico y Valen.
 - Los ids son negativos: completar, cancelar, asignar o ver la raza de esos turnos falla en la API. "Agendar" desde "¿Cuándo hay lugar?" crea un turno real.
 - **Hay que apagarlo (`false`) antes de publicar.**
 
@@ -73,7 +76,7 @@ Con `SHOW_EXAMPLE_AGENDA = true` en `example-agenda.ts`, el Resumen no pide turn
 
 ## Paneles del día
 
-Todos salen de un solo pedido de turnos: 28 días atrás y 31 adelante (el límite de la API es 62), más el horario y los días sin atención. Las cuentas están en `agenda-insights.ts` y usan las mismas reglas que el formulario de turnos (`daySchedule` y `checkSlot`), así que lo que el Resumen ofrece como libre, el formulario lo acepta. Cada panel tiene una cabecera con el color de su tema y un ícono propio (título, ícono y color se definen en `panel.tsx`). Si ese pedido falla, se muestra un solo error con "Reintentar" en el lugar de "Próximos turnos" y se ocultan los demás paneles que dependen de él.
+Todos salen de un solo pedido de turnos: 28 días atrás y 31 adelante (el límite de la API es 62), más el horario y los días sin atención. Las cuentas están en `agenda-insights.ts` y usan las mismas reglas que el formulario de turnos (`daySchedule` y `checkSlot`), así que lo que el Resumen ofrece como libre coincide con el aviso del formulario. El que decide al guardar es el backend. Cada panel tiene una cabecera con el color de su tema y un ícono propio (título, ícono y color se definen en `panel.tsx`). Si ese pedido falla, se muestra un solo error con "Reintentar" en el lugar de "Próximos turnos" y se ocultan los demás paneles que dependen de él.
 
 ### Próximos turnos
 
@@ -96,6 +99,7 @@ Todos salen de un solo pedido de turnos: 28 días atrás y 31 adelante (el lími
 - "Turnos libres" es una cuenta que se puede agendar de verdad (`roomLeft`): turnos uno detrás de otro desde el primer horario libre, sumando los lugares que quedan en cada uno. No es el máximo teórico.
 - Se quitaron a propósito el % de ocupación, la vista "Hoy" hora por hora y quién del personal está libre: el panel responde dónde entra un turno, no cuánto trabajo hay. "Cuánto trabajo hay hoy" no vuelve como panel aparte.
 - Los roles que no crean turnos ven los horarios sin botones.
+- **Sin horario guardado** (`configured: false`) el panel no lista horarios, porque todos estarían libres: avisa que falta cargarlo y, al ADMIN, le ofrece ir a Configuración › Horarios.
 
 ### Para resolver
 
@@ -104,13 +108,14 @@ Lista todos los pendientes en filas de la misma altura, sea cual sea el tipo: í
 | Pendiente                     | Cuándo                                                                                    | Acción                                                      |
 | ----------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Sin cerrar                    | Agendado de un día anterior (hasta 28 días atrás)                                         | Completar (ADMIN) o Cancelar turno                          |
-| Sin empleado asignado         | Agendado de los próximos 7 días sin personal. **Solo para el ADMIN**                      | Elegir a quién asignar; muestra quién está libre a esa hora |
+| Sin empleado asignado         | Agendado de los próximos 7 días sin personal                                              | Elegir a quién asignar; muestra quién está libre a esa hora |
 | Fuera del horario de atención | Agendado futuro (hasta 31 días) que cayó en un día cerrado, fuera de hora o en un bloqueo | Cambiar fecha (abre la edición) o Cancelar turno            |
 
 - Orden: lo que queda de hoy, después los días anteriores sin cerrar (del más viejo) y después los días que vienen.
 - Un turno aparece una sola vez: "fuera del horario" gana sobre "sin empleado".
 - Los turnos de hoy que ya empezaron no se marcan.
-- Asignar personal desde acá también es simulado (`assignEmployees`).
+- ADMIN y RECEPTIONIST asignan desde acá (`PUT /api/appointments/{id}/employees`) y ven quién está libre a esa hora.
+- Sin horario guardado, "Fuera del horario" marca solo los turnos que caen en un día u horario sin atención.
 - "Para resolver" no se muestra a los roles que no pueden escribir. Si no hay nada, dice "Todo al día".
 
 ## Detalle de un turno
@@ -121,6 +126,5 @@ Lista todos los pendientes en filas de la misma altura, sea cual sea el tipo: í
 
 ## Problemas conocidos
 
-- **"Ganancia del mes" suma la ganancia real de turnos más las ventas de ejemplo fijas**, en cualquier mes. El total mezcla datos reales con inventados.
+- Si falla el pedido de turnos del mes, se ocultan los cuatro totales, incluida la tarjeta de ventas y su entrada a "Registrar venta".
 - Los paneles del día se calculan con la hora del dispositivo y no se actualizan solos con el paso del tiempo: la marca de "Ahora" y los lugares libres cambian al recargar o al volver a pedir los datos.
-- Para RECEPTIONIST y los demás roles, el personal libre no se muestra porque `GET /api/employees` es solo ADMIN.

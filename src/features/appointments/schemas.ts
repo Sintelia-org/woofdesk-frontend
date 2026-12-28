@@ -37,22 +37,25 @@ export const adjustmentSchema = z.object({
     .multipleOf(0.01),
 });
 
-// What GET /api/appointments returns today.
-export const apiAppointmentSummarySchema = z.object({
+export const appointmentSummarySchema = z.object({
   id: z.number(),
   datetime: z.string().datetime({ offset: true }),
-  state: z.enum(["SCHEDULED", "COMPLETED"]),
+  durationMinutes: z.number().int().positive(),
+  endsAt: z.string().datetime({ offset: true }),
+  state: appointmentStateSchema,
+  cancelReason: z.string().nullable(),
   maintenance: z.boolean(),
   petId: z.number(),
   petName: z.string(),
   clientId: z.number(),
   clientName: z.string(),
+  employees: z.array(z.object({ id: z.number(), name: z.string() })),
   services: z.array(z.string()),
   grossPrice: z.number(),
   netPrice: z.number(),
   paymentMethod: paymentMethodSchema.nullable(),
 });
-export const apiAppointmentSchema = apiAppointmentSummarySchema
+export const appointmentSchema = appointmentSummarySchema
   .omit({ services: true })
   .extend({
     info: z.string().nullable(),
@@ -66,18 +69,6 @@ export const apiAppointmentSchema = apiAppointmentSummarySchema
     updatedAt: z.string(),
   });
 
-// Agenda fields the backend does not return yet; requests.ts fills them from
-// the simulated store (see src/features/schedule/mock-store.ts).
-const scheduleFields = {
-  state: appointmentStateSchema,
-  durationMinutes: z.number().int().positive(),
-  endsAt: z.string().datetime({ offset: true }),
-  employees: z.array(z.object({ id: z.number(), name: z.string() })),
-  cancelReason: z.string().nullable(),
-};
-export const appointmentSummarySchema =
-  apiAppointmentSummarySchema.extend(scheduleFields);
-export const appointmentSchema = apiAppointmentSchema.extend(scheduleFields);
 export type AppointmentSummary = z.infer<typeof appointmentSummarySchema>;
 export type Appointment = z.infer<typeof appointmentSchema>;
 

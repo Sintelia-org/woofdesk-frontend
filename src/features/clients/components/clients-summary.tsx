@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { FiguresSkeleton } from "@/components/skeletons";
-import { getClientCounts } from "@/features/clients/requests";
+import { getClientsSummary } from "@/features/clients/requests";
 import { useSession } from "@/features/session/session.client";
 import { cn } from "@/lib/cn";
 import { getErrorMessage } from "@/lib/query";
@@ -37,27 +37,27 @@ function SummaryFigure({
 /** Total, active and inactive clients, whatever the table's filters. */
 export function ClientsSummary() {
   const orgId = useSession().data?.orgId;
-  const countsQuery = useQuery<
-    Awaited<ReturnType<typeof getClientCounts>>,
+  const summaryQuery = useQuery<
+    Awaited<ReturnType<typeof getClientsSummary>>,
     ServerError
   >({
-    queryKey: ["clients", orgId, "counts"],
-    queryFn: getClientCounts,
+    queryKey: ["clients", orgId, "summary"],
+    queryFn: getClientsSummary,
     enabled: Boolean(orgId),
     retry: false,
     refetchOnWindowFocus: false,
   });
 
-  if (countsQuery.isPending) return <FiguresSkeleton />;
-  if (countsQuery.isError)
+  if (summaryQuery.isPending) return <FiguresSkeleton />;
+  if (summaryQuery.isError)
     return (
       <p role="alert" className="text-base-content/70 text-sm">
         No se pudieron cargar los totales de clientes.{" "}
-        {getErrorMessage(countsQuery.error)}
+        {getErrorMessage(summaryQuery.error)}
       </p>
     );
 
-  const { active, inactive } = countsQuery.data;
+  const { active, inactive } = summaryQuery.data;
   return (
     <section
       aria-label="Resumen de clientes"

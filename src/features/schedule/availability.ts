@@ -1,22 +1,22 @@
 import { format, getISODay } from "date-fns";
 import {
   weekdayLabels,
+  type Schedule,
   type ScheduleBlock,
   type ScheduleException,
-  type ScheduleSettings,
 } from "./schemas";
 
-// Business rules of the agenda, shared by the calendar, the appointment form and
-// the save requests. While the schedule is simulated they compare device-local
-// times; the backend will validate in the organization's timezone.
+// The agenda rules as a live preview for the calendar, the appointment form and
+// the dashboard. The backend has the final word when saving: it applies the same
+// rules in the organization's timezone, while these compare device-local times.
 
 export type DaySchedule =
   /** closure: a specific closed date (holiday) rather than a weekly day off. */
   | { closed: true; reason: string; closure: boolean }
   | {
       closed: false;
-      opensAt: string;
-      closesAt: string;
+      /** null while the salon has not saved its schedule: any hour goes. */
+      hours: { opensAt: string; closesAt: string } | null;
       blocks: ScheduleBlock[];
     };
 
@@ -32,7 +32,7 @@ const weekdayPlural = (weekday: number) => {
 /** Opening hours and blocks of a calendar day ("yyyy-MM-dd"). */
 export function daySchedule(
   date: string,
-  settings: ScheduleSettings,
+  settings: Schedule,
   exceptions: ScheduleException[],
 ): DaySchedule {
   const closure = exceptions.find(
@@ -45,6 +45,11 @@ export function daySchedule(
       reason: closure.reason ?? "Sin atención",
       closure: true,
     };
+  const blocks = exceptions.filter(
+    (item): item is ScheduleBlock =>
+      item.kind === "BLOCK" && item.date === date,
+  );
+  if (!settings.configured) return { closed: false, hours: null, blocks };
   const weekday = getISODay(new Date(date + "T12:00:00"));
   const day = settings.days.find((item) => item.weekday === weekday);
   if (!day?.open)
@@ -55,12 +60,8 @@ export function daySchedule(
     };
   return {
     closed: false,
-    opensAt: day.opensAt,
-    closesAt: day.closesAt,
-    blocks: exceptions.filter(
-      (item): item is ScheduleBlock =>
-        item.kind === "BLOCK" && item.date === date,
-    ),
+    hours: { opensAt: day.opensAt, closesAt: day.closesAt },
+    blocks,
   };
 }
 
@@ -72,8 +73,9 @@ export function rangeStatus(
 ): "open" | "closed" | "blocked" {
   if (
     schedule.closed ||
-    to <= minutesOf(schedule.opensAt) ||
-    from >= minutesOf(schedule.closesAt)
+    (schedule.hours &&
+      (to <= minutesOf(schedule.hours.opensAt) ||
+        from >= minutesOf(schedule.hours.closesAt)))
   )
     return "closed";
   return schedule.blocks.some(
@@ -90,7 +92,8 @@ type OccupyingAppointment = {
   state: string;
 };
 export type SlotCheck =
-  | { ok: true; overlapping: number; capacity: number }
+  /** capacity: null while the salon has not saved its schedule. */
+  | { ok: true; overlapping: number; capacity: number | null }
   | { ok: false; message: string };
 
 const dogs = (count: number) => `${count} ${count === 1 ? "perro" : "perros"}`;
@@ -98,7 +101,8 @@ const dogs = (count: number) => `${count} ${count === 1 ? "perro" : "perros"}`;
 /**
  * Checks a new start and duration against the opening hours, closures, blocks and
  * the number of dogs the salon can take at the same time. Cancelled appointments
- * do not take a place.
+ * do not take a place. Hours, weekly days off and capacity only apply once the
+ * salon saved its schedule; closures and blocks always do.
  */
 export function checkSlot({
   start,
@@ -110,7 +114,7 @@ export function checkSlot({
 }: {
   start: Date;
   durationMinutes: number;
-  settings: ScheduleSettings;
+  settings: Schedule;
   exceptions: ScheduleException[];
   appointments: OccupyingAppointment[];
   excludeId?: number;
@@ -129,13 +133,15 @@ export function checkSlot({
       ok: false,
       message: `La peluquería no atiende ese día (${schedule.reason}).`,
     };
+  const { hours } = schedule;
   if (
-    startMinutes < minutesOf(schedule.opensAt) ||
-    endMinutes > minutesOf(schedule.closesAt)
+    hours &&
+    (startMinutes < minutesOf(hours.opensAt) ||
+      endMinutes > minutesOf(hours.closesAt))
   )
     return {
       ok: false,
-      message: `Fuera del horario: ese día se atiende de ${schedule.opensAt} a ${schedule.closesAt}.`,
+      message: `Fuera del horario: ese día se atiende de ${hours.opensAt} a ${hours.closesAt}.`,
     };
   const block = schedule.blocks.find(
     (item) =>
@@ -165,6 +171,7 @@ export function checkSlot({
     ).length;
     overlapping = Math.max(overlapping, present);
   }
+  if (!settings.configured) return { ok: true, overlapping, capacity: null };
   if (overlapping + 1 > settings.capacity)
     return {
       ok: false,

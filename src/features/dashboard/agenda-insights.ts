@@ -5,18 +5,15 @@ import {
   daySchedule,
   minutesOf,
 } from "@/features/schedule/availability";
-import type {
-  ScheduleException,
-  ScheduleSettings,
-} from "@/features/schedule/schemas";
+import type { Schedule, ScheduleException } from "@/features/schedule/schemas";
 import { localDate } from "@/features/shared/format";
 
 // Day-to-day readings of the agenda for the dashboard. They reuse the agenda
 // rules in src/features/schedule/availability.ts, so the dashboard offers and
-// flags exactly what the appointment form would accept or reject.
+// flags what the appointment form announces as accepted or rejected.
 
 type Agenda = {
-  settings: ScheduleSettings;
+  settings: Schedule;
   exceptions: ScheduleException[];
   appointments: AppointmentSummary[];
 };
@@ -59,7 +56,10 @@ export type FreeDay = {
 /** Start times are offered every half hour from the opening time. */
 const SLOT_STEP_MINUTES = 30;
 
-/** Every start that fits a new appointment of this length, day by day from now. */
+/**
+ * Every start that fits a new appointment of this length, day by day from now.
+ * Needs a saved schedule: without hours there are no free starts to offer.
+ */
 export function freeDays({
   now,
   days,
@@ -74,9 +74,10 @@ export function freeDays({
     if (schedule.closed)
       return { date, closedReason: schedule.reason, slots: [] };
     const slots: FreeSlot[] = [];
+    if (!schedule.hours) return { date, closedReason: null, slots };
     for (
-      let minute = minutesOf(schedule.opensAt);
-      minute + durationMinutes <= minutesOf(schedule.closesAt);
+      let minute = minutesOf(schedule.hours.opensAt);
+      minute + durationMinutes <= minutesOf(schedule.hours.closesAt);
       minute += SLOT_STEP_MINUTES
     ) {
       const start = addMinutes(date, minute);
@@ -88,7 +89,7 @@ export function freeDays({
         exceptions,
         appointments,
       });
-      if (check.ok)
+      if (check.ok && check.capacity !== null)
         slots.push({
           start,
           end: addMinutes(start, durationMinutes),
@@ -154,8 +155,7 @@ export function pendingItems({
   settings,
   exceptions,
   appointments,
-  includeUnassigned,
-}: Agenda & { now: Date; includeUnassigned: boolean }) {
+}: Agenda & { now: Date }) {
   const today = startOfDay(now);
   const tomorrow = addDays(today, 1);
   const unassignedUntil = addDays(today, UNASSIGNED_DAYS);
@@ -183,9 +183,7 @@ export function pendingItems({
     });
     const item: PendingItem | null = !check.ok
       ? { kind: "outside", appointment, reason: check.message }
-      : includeUnassigned &&
-          !appointment.employees.length &&
-          start < unassignedUntil
+      : !appointment.employees.length && start < unassignedUntil
         ? { kind: "unassigned", appointment }
         : null;
     if (item) (start < tomorrow ? soon : later).push(item);

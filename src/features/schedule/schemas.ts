@@ -39,6 +39,14 @@ export const scheduleSettingsSchema = z.object({
   defaultDurationMinutes: z.number().int().min(15).max(480),
 });
 export type ScheduleSettings = z.infer<typeof scheduleSettingsSchema>;
+/**
+ * The saved settings, or a suggestion while `configured` is false: until an
+ * ADMIN saves them, hours and capacity do not restrict anything.
+ */
+export const scheduleSchema = scheduleSettingsSchema.extend({
+  configured: z.boolean(),
+});
+export type Schedule = z.infer<typeof scheduleSchema>;
 
 /** Whole days without service, inclusive: holidays, vacations. */
 export const scheduleClosureSchema = z.object({

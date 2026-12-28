@@ -1,24 +1,12 @@
-import { addDays, format } from "date-fns";
 import { apiClient } from "@/lib/http/client";
-import { UserFacingError } from "@/lib/query";
-import { checkSlot } from "@/features/schedule/availability";
+import { pageSchema } from "@/features/shared/schemas";
 import {
-  FALLBACK_DURATION_MINUTES,
-  readAppointmentExtras,
-  removeAppointmentExtras,
-  simulateLatency,
-  writeAppointmentExtras,
-} from "@/features/schedule/mock-store";
-import {
-  getScheduleExceptions,
-  getScheduleSettings,
-} from "@/features/schedule/requests";
-import {
-  apiAppointmentSchema,
-  apiAppointmentSummarySchema,
   appointmentInputSchema,
+  appointmentSchema,
+  appointmentSummarySchema,
   type AppointmentInput,
   type AppointmentState,
+  type AppointmentSummary,
 } from "./schemas";
 
 export type AppointmentParams = {
@@ -29,132 +17,68 @@ export type AppointmentParams = {
   clientId?: number;
   maintenance?: boolean;
 };
-type AssignedEmployee = { id: number; name: string };
 
-/**
- * Adds the agenda fields the API does not return yet (duration, end, assigned
- * staff and cancellation), read from the simulated store. When the backend
- * returns them, parse its response with the full schema and drop this step.
- */
-function withSchedule<
-  T extends { id: number; datetime: string; state: "SCHEDULED" | "COMPLETED" },
->({ state: apiState, ...item }: T) {
-  const extras = readAppointmentExtras(item.id);
-  const durationMinutes = extras?.durationMinutes ?? FALLBACK_DURATION_MINUTES;
-  // A completed appointment wins over a stale simulated cancellation.
-  const cancelled = apiState === "SCHEDULED" ? extras?.cancelled : null;
-  const state: AppointmentState = cancelled ? "CANCELLED" : apiState;
-  return {
-    ...item,
-    state,
-    durationMinutes,
-    endsAt: new Date(
-      new Date(item.datetime).getTime() + durationMinutes * 60_000,
-    ).toISOString(),
-    employees: extras?.employees ?? [],
-    cancelReason: cancelled?.reason ?? null,
-  };
-}
-
-export async function getAppointments({ state, ...params }: AppointmentParams) {
-  // The API still reports a simulated cancellation as scheduled.
-  const response = await apiClient.get("/api/appointments", {
-    params: { ...params, state: state === "CANCELLED" ? "SCHEDULED" : state },
-  });
-  const items = apiAppointmentSummarySchema
-    .array()
-    .parse(response.data)
-    .map(withSchedule);
-  return state ? items.filter((item) => item.state === state) : items;
+export async function getAppointments(params: AppointmentParams) {
+  const response = await apiClient.get("/api/appointments", { params });
+  return appointmentSummarySchema.array().parse(response.data);
 }
 export async function getAppointment(id: number) {
   const response = await apiClient.get(`/api/appointments/${id}`);
-  return withSchedule(apiAppointmentSchema.parse(response.data));
-}
-
-/** The body the API accepts today: without the simulated agenda fields. */
-function toApiPayload(data: AppointmentInput) {
-  const payload: Partial<AppointmentInput> = {
-    ...data,
-    datetime: new Date(data.datetime).toISOString(),
-  };
-  delete payload.durationMinutes;
-  delete payload.employeeIds;
-  return payload;
+  return appointmentSchema.parse(response.data);
 }
 
 /**
- * Rejects a start and duration outside the opening hours, on a closed day or
- * block, or above the dogs the salon takes at once. The backend will own this
- * rule; until then it runs here before every write that moves an appointment.
+ * The pet's latest completed appointment that already happened, leaving out
+ * the one being edited. Only completed ones count: a past one that was never
+ * closed may not have happened, and nothing was charged for it.
  */
-async function assertAvailable(
-  orgId: number,
-  {
-    datetime,
-    durationMinutes,
-    excludeId,
-  }: { datetime: string; durationMinutes: number; excludeId?: number },
-) {
-  const start = new Date(datetime);
-  const [settings, exceptions, appointments] = await Promise.all([
-    getScheduleSettings(orgId),
-    getScheduleExceptions(orgId),
-    getAppointments({
-      from: format(addDays(start, -1), "yyyy-MM-dd"),
-      to: format(addDays(start, 1), "yyyy-MM-dd"),
-    }),
-  ]);
-  const result = checkSlot({
-    start,
-    durationMinutes,
-    settings,
-    exceptions,
-    appointments,
-    excludeId,
-  });
-  if (!result.ok) throw new UserFacingError(result.message);
+export async function getLastVisit(
+  petId: number,
+  excludeId?: number,
+): Promise<AppointmentSummary | null> {
+  const now = new Date();
+  // Newest first, so the first page nearly always has it; the rest are only
+  // read when future or excluded appointments fill a page.
+  for (let page = 0; ; page += 1) {
+    const response = await apiClient.get(`/api/pets/${petId}/appointments`, {
+      params: { state: "COMPLETED", page, size: 20 },
+    });
+    const { content, totalPages } = pageSchema(appointmentSummarySchema).parse(
+      response.data,
+    );
+    const visit = content.find(
+      (item) => item.id !== excludeId && new Date(item.datetime) < now,
+    );
+    if (visit || page + 1 >= totalPages) return visit ?? null;
+  }
 }
 
-export async function saveAppointment(
-  orgId: number,
-  {
-    id,
-    data,
-    employees,
-  }: { id?: number; data: AppointmentInput; employees: AssignedEmployee[] },
-) {
-  await assertAvailable(orgId, {
-    datetime: data.datetime,
-    durationMinutes: data.durationMinutes,
-    excludeId: id,
-  });
+// The backend decides whether the time is available (409 with a `detail`
+// written for the person); nothing here checks it first.
+const toPayload = (data: AppointmentInput) => ({
+  ...data,
+  datetime: new Date(data.datetime).toISOString(),
+});
+
+export async function saveAppointment({
+  id,
+  data,
+}: {
+  id?: number;
+  data: AppointmentInput;
+}) {
   const response = await apiClient.request({
     method: id ? "PUT" : "POST",
     url: id ? `/api/appointments/${id}` : "/api/appointments",
-    data: toApiPayload(data),
+    data: toPayload(data),
   });
-  const saved = apiAppointmentSchema.parse(response.data);
-  writeAppointmentExtras(saved.id, {
-    durationMinutes: data.durationMinutes,
-    employees,
-    cancelled: null,
-  });
-  return withSchedule(saved);
+  return appointmentSchema.parse(response.data);
 }
 
-export async function rescheduleAppointment(
-  orgId: number,
-  id: number,
-  datetime: string,
-) {
+export async function rescheduleAppointment(id: number, datetime: string) {
   const appointment = await getAppointment(id);
-  await assertAvailable(orgId, {
-    datetime,
-    durationMinutes: appointment.durationMinutes,
-    excludeId: id,
-  });
-  // PUT replaces the full record; retain current adjustments, service IDs and lock version.
+  // PUT replaces the full record; retain current adjustments, service IDs,
+  // staff, duration and lock version.
   const data = appointmentInputSchema.parse({
     petId: appointment.petId,
     datetime,
@@ -169,61 +93,30 @@ export async function rescheduleAppointment(
     surcharges: appointment.surcharges,
     version: appointment.version,
   });
-  const response = await apiClient.put(
-    `/api/appointments/${id}`,
-    toApiPayload(data),
-  );
-  return withSchedule(apiAppointmentSchema.parse(response.data));
+  return saveAppointment({ id, data });
 }
 
-// Cancelling is simulated: the API has no cancelled state yet, so the
-// appointment stays scheduled there and only this browser sees it cancelled.
+/** Replaces who attends the appointment; an empty list leaves nobody. */
+export async function assignEmployees(id: number, employeeIds: number[]) {
+  const response = await apiClient.put(`/api/appointments/${id}/employees`, {
+    employeeIds,
+  });
+  return appointmentSchema.parse(response.data);
+}
+
 export async function cancelAppointment(id: number, reason: string) {
-  const appointment = await getAppointment(id);
-  if (appointment.state !== "SCHEDULED")
-    throw new UserFacingError("Solo se puede cancelar un turno agendado.");
-  await simulateLatency();
-  writeAppointmentExtras(id, {
-    durationMinutes: appointment.durationMinutes,
-    employees: appointment.employees,
-    cancelled: { reason: reason.trim() || null, at: new Date().toISOString() },
+  const response = await apiClient.post(`/api/appointments/${id}/cancel`, {
+    reason: reason.trim() || null,
   });
-}
-
-// Assigning staff is simulated too: the API does not store who attends yet.
-export async function assignEmployees(
-  id: number,
-  employees: AssignedEmployee[],
-) {
-  const appointment = await getAppointment(id);
-  if (appointment.state !== "SCHEDULED")
-    throw new UserFacingError("Solo se asigna personal a un turno agendado.");
-  await simulateLatency();
-  writeAppointmentExtras(id, {
-    durationMinutes: appointment.durationMinutes,
-    employees,
-    cancelled: null,
-  });
+  return appointmentSchema.parse(response.data);
 }
 
 /** Schedules a cancelled appointment again, if its time is still available. */
-export async function restoreAppointment(orgId: number, id: number) {
-  const appointment = await getAppointment(id);
-  if (appointment.state !== "CANCELLED")
-    throw new UserFacingError("El turno no está cancelado.");
-  await assertAvailable(orgId, {
-    datetime: appointment.datetime,
-    durationMinutes: appointment.durationMinutes,
-    excludeId: id,
-  });
-  writeAppointmentExtras(id, {
-    durationMinutes: appointment.durationMinutes,
-    employees: appointment.employees,
-    cancelled: null,
-  });
+export async function restoreAppointment(id: number) {
+  const response = await apiClient.post(`/api/appointments/${id}/restore`);
+  return appointmentSchema.parse(response.data);
 }
 
 export async function deleteAppointment(id: number) {
   await apiClient.delete(`/api/appointments/${id}`);
-  removeAppointmentExtras(id);
 }

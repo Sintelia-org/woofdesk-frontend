@@ -11,8 +11,16 @@ const topics = [
     "En Calendario ves el mes, la semana o el día y podés arrastrar un turno para cambiarle el horario. En Tarjetas elegís un rango de hasta 62 días. Al crear un turno seleccioná la mascota y al menos un servicio. El precio final se calcula con los descuentos y recargos.",
   ],
   [
-    "Turnos completados",
-    "Un administrador puede completar, volver a agendar o eliminar turnos. Para modificar un turno completado, primero debe volver a agendarlo.",
+    "Turnos completados y cancelados",
+    "Un administrador puede completar, volver a agendar o eliminar turnos. Un turno que no se hace se cancela: queda en la agenda y libera su lugar. Para modificar uno completado o cancelado, primero un administrador debe volver a agendarlo.",
+  ],
+  [
+    "Horarios de atención",
+    "En Configuración › Horarios, un administrador carga los días y horas que abren, cuántos perros entran a la vez y los días sin atención. Una vez guardado, los turnos solo se agendan dentro de ese horario y hasta ese límite.",
+  ],
+  [
+    "Ventas",
+    "Desde la tarjeta Ganancia por ventas del Resumen registrás lo que se vende en el mostrador y ves las ventas del mes. Se suman a la ganancia del mes. Solo un administrador puede eliminarlas.",
   ],
   [
     "Usuarios y personal",

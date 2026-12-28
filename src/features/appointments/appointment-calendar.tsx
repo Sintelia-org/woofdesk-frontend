@@ -37,10 +37,7 @@ import {
   rangeStatus,
   type DaySchedule,
 } from "@/features/schedule/availability";
-import type {
-  ScheduleException,
-  ScheduleSettings,
-} from "@/features/schedule/schemas";
+import type { Schedule, ScheduleException } from "@/features/schedule/schemas";
 import { cn } from "@/lib/cn";
 import type { AppointmentSummary } from "./schemas";
 import {
@@ -63,7 +60,7 @@ type CalendarProps = {
   onStateChange: (state: CalendarState) => void;
   appointments: AppointmentSummary[];
   /** Opening hours, closures and capacity; undefined while loading. */
-  schedule?: { settings: ScheduleSettings; exceptions: ScheduleException[] };
+  schedule?: { settings: Schedule; exceptions: ScheduleException[] };
   canWrite: boolean;
   pendingId?: number;
   loading: boolean;
@@ -323,7 +320,11 @@ function MonthDay({
             disabled={eventProps.pendingId !== undefined}
             onClick={() =>
               onCreate(
-                date + "T" + (day && !day.closed ? day.opensAt : "09:00"),
+                date +
+                  "T" +
+                  (day && !day.closed && day.hours
+                    ? day.hours.opensAt
+                    : "09:00"),
               )
             }
             className="text-base-content/45 hover:text-primary hidden rounded-sm p-0.5 md:block"
@@ -473,11 +474,17 @@ function layoutDay(appointments: AppointmentSummary[]) {
 /** Stretches of a day without service, drawn over the grid. */
 function closedBands(day: DaySchedule) {
   if (day.closed) return [{ from: 0, to: DAY_MINUTES, label: day.reason }];
-  const opens = minutesOf(day.opensAt);
-  const closes = minutesOf(day.closesAt);
   return [
-    { from: 0, to: opens, label: null },
-    { from: closes, to: DAY_MINUTES, label: null },
+    ...(day.hours
+      ? [
+          { from: 0, to: minutesOf(day.hours.opensAt), label: null },
+          {
+            from: minutesOf(day.hours.closesAt),
+            to: DAY_MINUTES,
+            label: null,
+          },
+        ]
+      : []),
     ...day.blocks.map((block) => ({
       from: minutesOf(block.from),
       to: minutesOf(block.to),
@@ -515,7 +522,9 @@ function TimedCalendar({
         )
       : Math.min(
           ...[...schedules.values()].map((day) =>
-            day && !day.closed ? Number(day.opensAt.slice(0, 2)) : 8,
+            day && !day.closed && day.hours
+              ? Number(day.hours.opensAt.slice(0, 2))
+              : 8,
           ),
         ),
   );
@@ -973,7 +982,7 @@ export function AppointmentCalendar({
         </div>
         <span>
           Horarios de este dispositivo. El alto de cada turno es su duración
-          {schedule
+          {schedule?.settings.configured
             ? `; se atienden hasta ${schedule.settings.capacity} ${schedule.settings.capacity === 1 ? "perro" : "perros"} a la vez.`
             : "."}
         </span>

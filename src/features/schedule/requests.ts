@@ -1,73 +1,45 @@
-import {
-  addScheduleException,
-  readScheduleExceptions,
-  readScheduleSettings,
-  removeScheduleException,
-  simulateLatency,
-  writeScheduleSettings,
-} from "./mock-store";
+import { apiClient } from "@/lib/http/client";
 import {
   scheduleExceptionInputSchema,
+  scheduleExceptionSchema,
+  scheduleSchema,
   scheduleSettingsSchema,
   type ScheduleExceptionInput,
   type ScheduleSettings,
 } from "./schemas";
 
-// Simulated until the backend exposes these endpoints (proposed names in
-// propuesta-modelo-agenda.md): GET/PUT /api/schedule, GET/POST/DELETE
-// /api/schedule/exceptions. Keep the signatures when switching to apiClient.
-
-export async function getScheduleSettings(orgId: number) {
-  await simulateLatency();
-  return scheduleSettingsSchema.parse(readScheduleSettings(orgId));
+export async function getSchedule() {
+  const response = await apiClient.get("/api/schedule");
+  return scheduleSchema.parse(response.data);
 }
 
-export async function saveScheduleSettings(
-  orgId: number,
-  input: ScheduleSettings,
-) {
-  const settings = scheduleSettingsSchema.parse(input);
-  await simulateLatency();
-  writeScheduleSettings(orgId, settings);
-  return settings;
-}
-
-export async function getScheduleExceptions(orgId: number) {
-  await simulateLatency();
-  return readScheduleExceptions(orgId).toSorted((a, b) =>
-    (a.kind === "CLOSURE" ? a.startsOn : a.date).localeCompare(
-      b.kind === "CLOSURE" ? b.startsOn : b.date,
-    ),
+export async function saveSchedule(input: ScheduleSettings) {
+  const response = await apiClient.put(
+    "/api/schedule",
+    scheduleSettingsSchema.parse(input),
   );
+  return scheduleSchema.parse(response.data);
 }
 
-export async function createScheduleException(
-  orgId: number,
-  input: ScheduleExceptionInput,
+/**
+ * Closures and blocks that touch the range (calendar days, inclusive). Without
+ * `from` the API starts today, so views that show past days must send it.
+ */
+export async function getScheduleExceptions(
+  params: { from?: string; to?: string } = {},
 ) {
-  const data = scheduleExceptionInputSchema.parse(input);
-  await simulateLatency();
-  const reason = data.reason || null;
-  return addScheduleException(
-    orgId,
-    data.allDay
-      ? {
-          kind: "CLOSURE",
-          startsOn: data.startsOn,
-          endsOn: data.endsOn,
-          reason,
-        }
-      : {
-          kind: "BLOCK",
-          date: data.startsOn,
-          from: data.from,
-          to: data.to,
-          reason,
-        },
-  );
+  const response = await apiClient.get("/api/schedule/exceptions", { params });
+  return scheduleExceptionSchema.array().parse(response.data);
 }
 
-export async function deleteScheduleException(orgId: number, id: number) {
-  await simulateLatency();
-  removeScheduleException(orgId, id);
+export async function createScheduleException(input: ScheduleExceptionInput) {
+  const response = await apiClient.post(
+    "/api/schedule/exceptions",
+    scheduleExceptionInputSchema.parse(input),
+  );
+  return scheduleExceptionSchema.parse(response.data);
+}
+
+export async function deleteScheduleException(id: number) {
+  await apiClient.delete(`/api/schedule/exceptions/${id}`);
 }

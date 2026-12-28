@@ -46,12 +46,12 @@ import {
   type Appointment,
 } from "./schemas";
 import {
+  getSchedule,
   getScheduleExceptions,
-  getScheduleSettings,
 } from "@/features/schedule/requests";
 import { localDate, normalize } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
-import { getErrorMessage, type UserFacingError } from "@/lib/query";
+import { getErrorMessage } from "@/lib/query";
 import type { ServerError } from "@/lib/types";
 
 const AppointmentCalendar = dynamic(
@@ -207,26 +207,30 @@ export function AppointmentsPage() {
   const canWrite =
     session.data?.role === "ADMIN" || session.data?.role === "RECEPTIONIST";
   const isAdmin = session.data?.role === "ADMIN";
-  // Opening hours, closures and capacity shade the calendar (simulated for now).
+  // Opening hours, closures and capacity shade the calendar.
   const settingsQuery = useQuery({
     queryKey: ["schedule", orgId, "settings"],
-    queryFn: () => getScheduleSettings(orgId ?? 0),
+    queryFn: () => getSchedule(),
     enabled: Boolean(orgId) && showCalendar,
   });
   const exceptionsQuery = useQuery({
-    queryKey: ["schedule", orgId, "exceptions"],
-    queryFn: () => getScheduleExceptions(orgId ?? 0),
+    // The visible range is explicit because the API leaves past days out.
+    queryKey: [
+      "schedule",
+      orgId,
+      "exceptions",
+      visibleRange.from,
+      visibleRange.to,
+    ],
+    queryFn: () => getScheduleExceptions(visibleRange),
     enabled: Boolean(orgId) && showCalendar,
   });
   const moveMutation = useMutation<
     Appointment,
-    ServerError | UserFacingError,
+    ServerError,
     { id: number; datetime: string }
   >({
-    mutationFn: ({ id, datetime }) => {
-      if (!orgId) throw new Error("Sin organización");
-      return rescheduleAppointment(orgId, id, datetime);
-    },
+    mutationFn: ({ id, datetime }) => rescheduleAppointment(id, datetime),
     onSuccess: () => {
       toast.success("Turno reprogramado");
     },
@@ -401,6 +405,11 @@ export function AppointmentsPage() {
           El rango se interpreta en la zona horaria de la peluquería (máximo 62
           días). Las horas se muestran en este dispositivo.
         </p>
+      ) : null}
+      {showCalendar && (settingsQuery.isError || exceptionsQuery.isError) ? (
+        <ErrorAlert
+          message={`No se pudo cargar el horario de atención, así que el calendario no marca las horas ni los días cerrados. ${getErrorMessage(settingsQuery.error ?? exceptionsQuery.error)}`}
+        />
       ) : null}
       {showCalendar && moveMutation.isError ? (
         <ErrorAlert

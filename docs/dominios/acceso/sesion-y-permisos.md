@@ -20,7 +20,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/auth/RegistrationController.java
   - backend:src/main/java/com/peluqueria/turnos/security/OrganizationRequiredInterceptor.java
 backend_ref: c434710
-verificado: 2026-12-01
+verificado: 2026-12-28
 ---
 
 # Sesión y permisos
@@ -53,16 +53,20 @@ verificado: 2026-12-01
 
 Son tres, fijos y globales: `ADMIN` (Administrador), `RECEPTIONIST` (Recepcionista) y `GROOMER` (Peluquero). El backend es la autoridad; la UI solo oculta controles.
 
-| Área | Leer | Escribir |
-| --- | --- | --- |
-| Clientes, mascotas, turnos (crear/editar) | Todos | ADMIN, RECEPTIONIST |
-| Activar/desactivar clientes y mascotas | Todos | ADMIN, RECEPTIONIST |
-| Completar, reabrir y eliminar turnos | Todos | ADMIN |
-| Servicios | Todos | ADMIN |
-| Razas y roles | Todos | Nadie (catálogos de solo lectura) |
-| Personal y usuarios | Solo ADMIN | Solo ADMIN |
+| Área                                                                     | Leer                                                                          | Escribir                          |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------- |
+| Clientes, mascotas, turnos (crear/editar)                                | Todos                                                                         | ADMIN, RECEPTIONIST               |
+| Activar/desactivar clientes y mascotas                                   | Todos                                                                         | ADMIN, RECEPTIONIST               |
+| Asignar personal y cancelar turnos                                       | Todos                                                                         | ADMIN, RECEPTIONIST               |
+| Completar, volver a agendar (completados y cancelados) y eliminar turnos | Todos                                                                         | ADMIN                             |
+| Ventas: registrar                                                        | Todos                                                                         | ADMIN, RECEPTIONIST               |
+| Ventas: eliminar                                                         | Todos                                                                         | ADMIN                             |
+| Horarios, capacidad y días sin atención                                  | Todos                                                                         | ADMIN                             |
+| Servicios                                                                | Todos                                                                         | ADMIN                             |
+| Razas y roles                                                            | Todos                                                                         | Nadie (catálogos de solo lectura) |
+| Personal y usuarios                                                      | Solo ADMIN (los nombres del personal activo, todos: `/api/employees/options`) | Solo ADMIN                        |
 
-- En Configuración, las pestañas Personal y Usuarios se ocultan a quien no es ADMIN. `/configuracion` lleva al ADMIN a Personal y al resto a Mi cuenta.
+- En Configuración, las pestañas Personal, Usuarios y Horarios se ocultan a quien no es ADMIN. `/configuracion` lleva al ADMIN a Personal y al resto a Mi cuenta.
 - La pestaña Roles muestra esta matriz en modo lectura. Si cambian los permisos del backend, actualizá `permissionGroups` en esa página.
 
 ## Errores de sesión

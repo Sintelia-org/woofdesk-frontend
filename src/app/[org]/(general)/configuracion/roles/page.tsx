@@ -33,7 +33,28 @@ const permissionGroups = [
     items: [
       { action: "Ver la agenda y los turnos", roles: everyone },
       { action: "Agendar y editar turnos programados", roles: frontDesk },
-      { action: "Completar, reabrir y eliminar turnos", roles: adminOnly },
+      { action: "Asignar personal y cancelar turnos", roles: frontDesk },
+      {
+        action: "Completar, volver a agendar y eliminar turnos",
+        roles: adminOnly,
+      },
+    ],
+  },
+  {
+    label: "Ventas",
+    items: [
+      { action: "Ver las ventas del petshop", roles: everyone },
+      { action: "Registrar ventas", roles: frontDesk },
+      { action: "Eliminar ventas", roles: adminOnly },
+    ],
+  },
+  {
+    label: "Horarios",
+    items: [
+      {
+        action: "Configurar horarios, capacidad y días sin atención",
+        roles: adminOnly,
+      },
     ],
   },
   {

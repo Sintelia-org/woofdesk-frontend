@@ -56,7 +56,7 @@ const routeSkeletons: Record<string, RouteSkeletonConfig> = {
     body: "cards",
     cards: { count: 2, className: "max-w-6xl lg:grid-cols-[2fr_3fr]" },
   },
-  ayuda: { body: "cards", cards: { count: 4, className: "lg:grid-cols-2" } },
+  ayuda: { body: "cards", cards: { count: 6, className: "lg:grid-cols-2" } },
 };
 const fallbackSkeleton: RouteSkeletonConfig = {
   body: "cards",
