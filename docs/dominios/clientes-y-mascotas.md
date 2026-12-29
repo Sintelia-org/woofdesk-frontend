@@ -41,7 +41,7 @@ verificado: 2026-12-28
 - Especie: `DOG` (por defecto), `CAT`, `OTHER`.
 - Tamaño, pelaje, sexo y raza son opcionales.
 - **La raza tiene especie y tiene que coincidir con la de la mascota** (si no, 422). Por eso cambiar la especie limpia la raza y la lista se filtra.
-- "Mestizo / Sin informar" es raza `null`.
+- "Mestizo / Sin informar" es raza `null`. En la ficha y la tabla, los demás datos opcionales vacíos dicen "Falta cargar"; en los formularios la opción sigue siendo "Sin informar".
 - Las razas son un catálogo global de solo lectura.
 - Peso en kg: de 0,01 a 999,99, o vacío. Fecha de nacimiento: hoy o antes, o vacía.
 - En un PUT, lo omitido se borra, salvo `allergy`, que conserva su valor. Mandá el objeto completo.
@@ -50,7 +50,7 @@ verificado: 2026-12-28
 
 - **Clientes** muestra el total, los activos y los inactivos (`GET /api/clients/summary`). El total es la suma.
 - **Mascotas** muestra las activas, el total registrado y una barra con las activas por tamaño (`GET /api/pets/summary`). `UNKNOWN` es "Sin informar": el tamaño es opcional.
-- Los totales no siguen la búsqueda ni el filtro de estado de la tabla: son siempre de toda la organización.
+- Los totales no siguen la búsqueda ni el filtro de estado de la tabla: son siempre de toda la organización. El filtro de estado muestra esos mismos totales en cada opción.
 - Sus claves (`["clients", orgId, "summary"]` y `["pets", orgId, "summary"]`) cuelgan de las que ya invalidan los modales, así que se refrescan al crear, editar, activar o desactivar.
 
 ## Problemas conocidos

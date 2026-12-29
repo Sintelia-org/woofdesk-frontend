@@ -28,7 +28,7 @@ import { SearchToolbar, ActionButtons } from "@/components/entity-ui";
 import { TablePagination, type DataPerPage } from "@/components/table";
 import { AppearGroup, AppearItem, AppearList } from "@/components/appear";
 import { ErrorInformer, ErrorState } from "@/components/error";
-import { HangingSign } from "@/components/hanging-sign";
+import { RestingState } from "@/components/grooming-marks";
 import { LoadingSpinner } from "@/components/loading";
 import { CardsSkeleton } from "@/components/skeletons";
 import {
@@ -346,7 +346,7 @@ export function AppointmentsPage() {
             <label className="text-base-content/70 flex items-center gap-2 text-xs">
               Desde
               <MonthlyDatePicker
-                className="h-9 w-52 bg-white text-xs"
+                className="h-11 w-60 bg-white"
                 value={range.from}
                 onChange={(from) => {
                   setRange({ ...range, from });
@@ -357,7 +357,7 @@ export function AppointmentsPage() {
             <label className="text-base-content/70 flex items-center gap-2 text-xs">
               Hasta
               <MonthlyDatePicker
-                className="h-9 w-52 bg-white text-xs"
+                className="h-11 w-60 bg-white"
                 value={range.to}
                 onChange={(to) => {
                   setRange({ ...range, to });
@@ -369,9 +369,8 @@ export function AppointmentsPage() {
         ) : null}
         <SelectInput
           aria-label="Filtrar estado del turno"
-          searchable={false}
-          size="sm"
-          className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"
+          label="Estado"
+          className="h-11 min-w-0 flex-1 sm:w-64 sm:flex-none"
           value={state}
           onValueChange={(value) => {
             setState(value);
@@ -386,8 +385,8 @@ export function AppointmentsPage() {
         />
         <SelectInput
           aria-label="Filtrar mantenimiento"
-          size="sm"
-          className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none"
+          label="Visitas"
+          className="h-11 min-w-0 flex-1 sm:w-64 sm:flex-none"
           value={maintenance}
           onValueChange={(value) => {
             setMaintenance(value);
@@ -507,12 +506,10 @@ export function AppointmentsPage() {
         </AppearItem>
       ) : (
         <div className="bg-base-100 border-base-300 rounded-box flex flex-col items-center gap-3 border p-10 text-center">
-          <HangingSign label="Agenda libre" />
-          <h2 className="mt-2 font-bold">No hay turnos para estos filtros</h2>
-          <p className="text-base-content/70 text-sm">
+          <RestingState title="No hay turnos para estos filtros">
             Ampliá el rango de fechas o cambiá los filtros
             {canWrite ? ", o agendá un turno nuevo." : "."}
-          </p>
+          </RestingState>
           {canWrite ? (
             <button
               type="button"

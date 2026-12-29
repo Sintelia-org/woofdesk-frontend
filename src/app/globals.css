@@ -41,8 +41,8 @@
 }
 
 @theme {
-  /* Plain white behind every view, under the paw trail. */
-  --color-canvas: #ffffff;
+  /* Cream behind every view, under the sunrise of view-backdrop. */
+  --color-canvas: #fff9f0;
   --font-sans:
     var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -195,6 +195,62 @@
       0 0 / 100% var(--awning-band, 18px) no-repeat;
 }
 
+/* Behind every view: a slow coral, sand and sage sunrise over cream, with paw
+   prints that fade out toward the content. Used through ViewBackdrop. */
+@utility view-backdrop {
+  overflow: hidden;
+  background-color: var(--color-canvas);
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+  }
+  /* Larger than the view, so drifting never uncovers an edge. */
+  &::before {
+    inset: -12%;
+    background:
+      radial-gradient(
+        48% 62% at 92% 6%,
+        color-mix(in oklab, var(--color-primary) 60%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        42% 60% at 4% 98%,
+        color-mix(in oklab, var(--color-accent) 70%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        46% 46% at 38% 0%,
+        color-mix(in oklab, var(--color-secondary) 50%, transparent),
+        transparent
+      ),
+      radial-gradient(40% 50% at 96% 100%, var(--color-base-300), transparent);
+    animation: sunrise-drift 26s ease-in-out infinite alternate;
+  }
+  &::after {
+    inset: 0;
+    background-color: color-mix(
+      in oklab,
+      var(--color-chart-bar) 24%,
+      transparent
+    );
+    mask-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='116'%3E%3Cg transform='translate(14 12) rotate(-18 12 12) scale(1.15)'%3E%3Ccircle cx='11' cy='4' r='2.4'/%3E%3Ccircle cx='18' cy='8' r='2.4'/%3E%3Ccircle cx='20' cy='16' r='2.4'/%3E%3Cpath d='M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z'/%3E%3C/g%3E%3Cg transform='translate(80 70) rotate(24 12 12) scale(1.15)'%3E%3Ccircle cx='11' cy='4' r='2.4'/%3E%3Ccircle cx='18' cy='8' r='2.4'/%3E%3Ccircle cx='20' cy='16' r='2.4'/%3E%3Cpath d='M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z'/%3E%3C/g%3E%3C/svg%3E"),
+      linear-gradient(212deg, #000 4%, transparent 52%);
+    mask-composite: intersect;
+    /* On phones the prints would sit right behind the title and totals. */
+    @media (width < 40rem) {
+      opacity: 0.4;
+    }
+  }
+}
+
+@keyframes sunrise-drift {
+  to {
+    transform: translate(-3.5%, 4%) scale(1.06);
+  }
+}
+
 /* Hours without service in the calendar: thin diagonal hatching over cream. */
 @utility closed-hatch {
   background-color: color-mix(in oklab, var(--color-base-200) 80%, white);
@@ -279,7 +335,7 @@
 }
 
 .input {
-  @apply border-neutral/20 rounded-md bg-white font-normal;
+  @apply border-neutral/20 rounded-field bg-white font-normal;
 }
 
 .input:hover {
@@ -623,18 +679,16 @@ input:autofill {
 
 @layer components {
   .picker-trigger {
-    @apply border-neutral/20 text-base-content flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-md border bg-white px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:opacity-50;
+    @apply border-neutral/20 text-base-content rounded-field flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2.5 border bg-white px-3.5 py-2 text-sm font-medium transition-shadow disabled:cursor-not-allowed disabled:opacity-50;
   }
   .picker-trigger:hover {
     @apply border-neutral/35;
   }
   .picker-trigger:focus-visible {
-    @apply border-neutral/50 outline-none;
-    box-shadow: 0 0 0 1px
-      color-mix(in oklab, var(--color-neutral) 15%, transparent);
+    @apply border-chart-bar ring-primary/30 ring-3 outline-none;
   }
   .picker-trigger[data-state="open"] {
-    @apply border-neutral/40 rounded-b-none;
+    @apply border-chart-bar ring-primary/30 ring-3;
   }
   .picker-trigger[aria-invalid="true"] {
     @apply border-error;
@@ -643,16 +697,22 @@ input:autofill {
     @apply text-base-content/50;
   }
   .picker-content {
-    @apply border-secondary/40 text-base-content rounded-md border bg-white p-0 shadow-lg outline-none;
+    @apply border-base-300 text-base-content rounded-box border bg-white p-0 shadow-xl outline-none;
   }
   .picker-item {
-    @apply text-base-content/80 cursor-pointer rounded-sm text-sm outline-none select-none disabled:cursor-not-allowed disabled:opacity-40;
+    @apply text-base-content/80 rounded-field cursor-pointer text-sm outline-none select-none disabled:cursor-not-allowed disabled:opacity-40;
   }
   .picker-item:hover,
   .picker-item:focus-visible,
-  .picker-item[data-highlighted],
-  .picker-item[data-state="checked"] {
+  .picker-item[data-highlighted] {
     @apply bg-secondary/20 text-base-content;
+  }
+  .picker-item[aria-selected="true"],
+  .picker-item[data-state="checked"] {
+    @apply bg-primary/15 text-base-content font-semibold;
+  }
+  .picker-item:focus-visible {
+    @apply ring-chart-bar ring-2 ring-inset;
   }
   .picker-item[data-disabled] {
     @apply pointer-events-none opacity-40;

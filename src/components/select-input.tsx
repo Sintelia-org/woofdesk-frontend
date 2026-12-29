@@ -21,7 +21,16 @@ export type SelectOption = {
   label: string;
   disabled?: boolean;
   icon?: ReactNode;
+  /** How many records the option covers, shown at its end. */
+  count?: number;
 };
+
+/** The list of every picker: detached from its trigger and as wide. */
+export const pickerPanelClassName =
+  "picker-content z-[70] flex max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-1.5rem)] min-w-48 flex-col overflow-hidden";
+
+// Longer lists get a search box; shorter ones are read at a glance.
+const SEARCHABLE_FROM = 8;
 
 export function PickerOptions({
   options,
@@ -36,11 +45,12 @@ export function PickerOptions({
   entityName?: string;
   children?: ReactNode;
 }) {
+  const counted = options.some((option) => option.count !== undefined);
   return (
     <div
       role="listbox"
       aria-label={entityName}
-      className="p-1"
+      className="flex flex-col gap-0.5 p-1.5"
       onKeyDown={(event) => {
         const buttons = Array.from(
           event.currentTarget.querySelectorAll<HTMLButtonElement>(
@@ -69,18 +79,26 @@ export function PickerOptions({
               role="option"
               aria-selected={option.value === value}
               disabled={option.disabled}
-              className="picker-item flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left"
+              className="picker-item flex min-h-10 w-full items-center gap-3 px-3 py-2 text-left"
               onClick={() => onSelect(option.value)}
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
                 {option.icon}
                 <span>{option.label}</span>
               </span>
+              {option.count !== undefined ? (
+                <span className="text-base-content/70 text-xs font-medium tabular-nums">
+                  {option.count}
+                </span>
+              ) : null}
               {option.value === value ? (
                 <CheckIcon
                   aria-hidden="true"
-                  className="text-primary size-4 shrink-0"
+                  className="text-primary-ink size-4 shrink-0"
                 />
+              ) : counted ? (
+                // Keeps the counts in one column.
+                <span className="size-4 shrink-0" />
               ) : null}
             </button>
           ))
@@ -113,7 +131,7 @@ export function PickerSearch({
     <div className="border-secondary/25 relative shrink-0 border-b p-2">
       <SearchIcon
         aria-hidden="true"
-        className="text-base-content/40 pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2"
+        className="text-base-content/60 pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-1/2"
       />
       <input
         type="search"
@@ -149,7 +167,10 @@ type SelectInputProps = Omit<
   entityName?: string;
   size?: "sm" | "default";
   loading?: boolean;
-  /** Short fixed lists (such as status filters) do not need a search box. */
+  /** What the value means, inside the trigger. For filters without a visible
+      label; still pass `aria-label`. Hidden on phones, where width is short. */
+  label?: string;
+  /** Search box over the options. By default, only on long lists. */
   searchable?: boolean;
 };
 
@@ -161,7 +182,8 @@ export function SelectInput({
   entityName = "opciones",
   size = "default",
   loading = false,
-  searchable = true,
+  label,
+  searchable = options.length >= SEARCHABLE_FROM,
   className,
   ...props
 }: SelectInputProps) {
@@ -188,16 +210,22 @@ export function SelectInput({
         type="button"
         className={cn(
           "picker-trigger group",
-          size === "sm" && "h-8 px-2.5 text-xs",
+          size === "sm" && "h-9 px-3",
           className,
         )}
         {...props}
       >
-        <span className="flex min-w-0 items-center gap-2">
+        {label ? (
+          <span className="border-base-300 text-base-content/70 shrink-0 border-r pr-2.5 text-xs max-sm:hidden">
+            {label}
+          </span>
+        ) : null}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           {selected?.icon}
           <span
             className={cn(
               "min-w-0 truncate text-left",
+              label && "font-semibold",
               !selected && "text-base-content/50",
             )}
           >
@@ -206,15 +234,15 @@ export function SelectInput({
         </span>
         <ChevronDownIcon
           aria-hidden="true"
-          className="text-base-content/50 size-4 shrink-0 group-data-[state=open]:rotate-180"
+          className="text-base-content/60 group-data-[state=open]:text-primary-ink size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180"
         />
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        sideOffset={0}
+        sideOffset={8}
         collisionPadding={12}
         aria-label={props["aria-label"] ?? placeholder}
-        className="picker-content z-[70] flex max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-t-none"
+        className={pickerPanelClassName}
       >
         {searchable ? (
           <PickerSearch

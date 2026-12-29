@@ -34,19 +34,21 @@ function SummaryFigure({
   );
 }
 
-/** Total, active and inactive clients, whatever the table's filters. */
-export function ClientsSummary() {
+/** Shared by the summary and the state filter's counts. */
+export function useClientsSummary() {
   const orgId = useSession().data?.orgId;
-  const summaryQuery = useQuery<
-    Awaited<ReturnType<typeof getClientsSummary>>,
-    ServerError
-  >({
+  return useQuery<Awaited<ReturnType<typeof getClientsSummary>>, ServerError>({
     queryKey: ["clients", orgId, "summary"],
     queryFn: getClientsSummary,
     enabled: Boolean(orgId),
     retry: false,
     refetchOnWindowFocus: false,
   });
+}
+
+/** Total, active and inactive clients, whatever the table's filters. */
+export function ClientsSummary() {
+  const summaryQuery = useClientsSummary();
 
   if (summaryQuery.isPending) return <FiguresSkeleton />;
   if (summaryQuery.isError)

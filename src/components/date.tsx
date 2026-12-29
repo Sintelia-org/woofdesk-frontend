@@ -347,7 +347,7 @@ export function DatePickerPopover({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        sideOffset={4}
+        sideOffset={8}
         collisionPadding={12}
         aria-label="Elegir fecha"
         className="picker-content z-[70] max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-1.5rem)] min-w-0 overflow-y-auto"
@@ -427,7 +427,7 @@ export function MonthlyDatePicker({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        sideOffset={6}
+        sideOffset={8}
         collisionPadding={12}
         aria-label="Elegir fecha"
         className="border-base-300 rounded-box z-[70] max-w-[calc(100vw-1.5rem)] border bg-white shadow-xl"

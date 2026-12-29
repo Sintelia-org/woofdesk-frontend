@@ -25,9 +25,14 @@ Del nombre que usa la gente (o un ticket) a la ruta, los archivos y los endpoint
 - **Gestión:** Resumen, Turnos, Mascotas, Clientes.
 - **Negocio:** Servicios, Razas.
 - **Ajustes:** Configuración.
-- **Pie:** "Centro de ayuda", el nombre del usuario (lleva a Mi cuenta) y "Cerrar sesión".
+- **Pie:** "Centro de ayuda", "Cerrar sesión" y el nombre del usuario con el de la organización debajo (lleva a Mi cuenta).
+- Diseño "Café liso": fondo oscuro sin cajas ni títulos de grupo (los grupos se separan con espacio). El ítem activo se aclara, con el ícono coral y una huella. Se descartó a propósito el diseño temático de libreta.
 - El menú sale de `src/utils/sections.ts`; escritorio y celular usan la misma lista.
-- En escritorio se puede contraer con el botón redondo del borde ("Contraer menú" / "Expandir menú"): queda una barra de íconos con el ícono de la marca, las iniciales de la organización, separadores entre grupos y el nombre de cada ítem en un tooltip. No se recuerda al recargar. En celular el menú siempre se abre completo.
+- En escritorio se puede contraer con el botón de al lado del logo ("Contraer menú" / "Expandir menú"): queda una barra de íconos con el ícono de la marca y el nombre de cada ítem en un tooltip. No se recuerda al recargar. En celular el menú siempre se abre completo.
+
+## Fondo
+
+Todas las vistas y el onboarding comparten un fondo: un gradiente de coral, arena y salvia sobre crema, que se mueve muy lento, con huellas que se desvanecen hacia el contenido (`ViewBackdrop`). Es decorativo y queda quieto si la persona pidió menos movimiento. Login y registro tienen el suyo.
 
 ## Vistas
 

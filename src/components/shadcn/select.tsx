@@ -29,7 +29,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       className={cn(
         "picker-trigger group",
-        size === "sm" && "h-8 px-2.5 text-xs",
+        size === "sm" && "h-9 px-3",
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ function SelectContent({
   className,
   children,
   position = "popper",
-  sideOffset = 0,
+  sideOffset = 8,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
@@ -55,7 +55,7 @@ function SelectContent({
         position={position}
         sideOffset={sideOffset}
         className={cn(
-          "picker-content relative z-[70] max-h-[min(20rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-t-none",
+          "picker-content relative z-[70] max-h-[min(20rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden",
           className,
         )}
         {...props}

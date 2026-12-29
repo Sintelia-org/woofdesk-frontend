@@ -1,4 +1,5 @@
 "use client";
+import { Unset } from "@/components/grooming-marks";
 import { FormDatePicker } from "@/components/date";
 import { FormSelect } from "@/components/select-input";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -421,7 +422,7 @@ export function PetDetailsModal({
 
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <DetailFact Icon={BoneIcon} label="Raza" className="col-span-2">
-              {pet.breedName || "Mestizo / Sin informar"}
+              {pet.breedName || <Unset>Mestizo / Sin informar</Unset>}
             </DetailFact>
             <DetailFact
               Icon={
@@ -433,18 +434,20 @@ export function PetDetailsModal({
               }
               label="Sexo"
             >
-              {pet.gender ? genderLabels[pet.gender] : "Sin informar"}
+              {pet.gender ? genderLabels[pet.gender] : <Unset />}
             </DetailFact>
             <DetailFact Icon={RulerIcon} label="Tamaño">
-              {pet.size ? sizeLabels[pet.size] : "Sin informar"}
+              {pet.size ? sizeLabels[pet.size] : <Unset />}
             </DetailFact>
             <DetailFact Icon={ScissorsIcon} label="Manto">
-              {pet.fur ? furLabels[pet.fur] : "Sin informar"}
+              {pet.fur ? furLabels[pet.fur] : <Unset />}
             </DetailFact>
             <DetailFact Icon={WeightIcon} label="Peso">
-              {pet.weight !== null
-                ? `${pet.weight.toLocaleString("es-AR")} kg`
-                : "Sin informar"}
+              {pet.weight !== null ? (
+                `${pet.weight.toLocaleString("es-AR")} kg`
+              ) : (
+                <Unset />
+              )}
             </DetailFact>
             <DetailFact
               Icon={CakeIcon}
@@ -462,7 +465,7 @@ export function PetDetailsModal({
                   </span>
                 </>
               ) : (
-                "Sin informar"
+                <Unset />
               )}
             </DetailFact>
             <DetailFact
@@ -476,7 +479,7 @@ export function PetDetailsModal({
           </dl>
 
           <DetailNote Icon={NotebookPenIcon} title="Cuidados e información">
-            {pet.info || "Sin información adicional."}
+            {pet.info || <Unset>Sin cuidados ni información cargados</Unset>}
           </DetailNote>
         </div>
       ) : null}

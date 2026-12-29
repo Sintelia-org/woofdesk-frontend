@@ -2,10 +2,10 @@ import {
   LayoutDashboardIcon,
   PawPrintIcon,
   ScissorsIcon,
-  SparklesIcon,
+  ShowerHeadIcon,
   UsersIcon,
-  BookOpenIcon,
-  SettingsIcon,
+  DogIcon,
+  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 export type NavigationItem = {
@@ -14,6 +14,7 @@ export type NavigationItem = {
   icon: LucideIcon;
   adminOnly?: boolean;
 };
+/** `label` names the group for assistive technology; the menu does not show it. */
 export type NavigationSection = { label: string; items: NavigationItem[] };
 export const navigationSections: NavigationSection[] = [
   {
@@ -28,14 +29,14 @@ export const navigationSections: NavigationSection[] = [
   {
     label: "Negocio",
     items: [
-      { label: "Servicios", href: "/servicios", icon: SparklesIcon },
-      { label: "Razas", href: "/razas", icon: BookOpenIcon },
+      { label: "Servicios", href: "/servicios", icon: ShowerHeadIcon },
+      { label: "Razas", href: "/razas", icon: DogIcon },
     ],
   },
   {
     label: "Ajustes",
     items: [
-      { label: "Configuración", href: "/configuracion", icon: SettingsIcon },
+      { label: "Configuración", href: "/configuracion", icon: WrenchIcon },
     ],
   },
 ];

@@ -25,7 +25,7 @@ export function SearchToolbar({
 }) {
   return (
     <AppearItem className="search-toolbar border-base-300 bg-base-100 rounded-box flex shrink-0 flex-wrap items-center gap-3 border p-3">
-      <label className="input flex h-9 w-full items-center gap-2 sm:max-w-sm">
+      <label className="input flex h-11 w-full items-center gap-2 sm:max-w-sm">
         <SearchIcon
           aria-hidden="true"
           className="text-base-content/45 size-4"
@@ -72,22 +72,31 @@ const activeFilterOptions = [
 export function ActiveFilter({
   value,
   onChange,
+  totals,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** Records in each state, whatever the search. Views without a summary
+      endpoint leave it out. */
+  totals?: { active: number; inactive: number };
 }) {
+  const counts: Record<string, number | undefined> = {
+    all: totals && totals.active + totals.inactive,
+    true: totals?.active,
+    false: totals?.inactive,
+  };
   return (
-    <div className="flex items-center gap-2 text-xs">
-      <SelectInput
-        aria-label="Filtrar por estado"
-        searchable={false}
-        size="sm"
-        className="h-9 w-36 text-sm"
-        value={value}
-        onValueChange={onChange}
-        options={activeFilterOptions}
-      />
-    </div>
+    <SelectInput
+      aria-label="Filtrar por estado"
+      label="Estado"
+      className="h-11 sm:w-64"
+      value={value}
+      onValueChange={onChange}
+      options={activeFilterOptions.map((option) => ({
+        ...option,
+        count: counts[option.value],
+      }))}
+    />
   );
 }
 /** Active/inactive state of a record: a dot and a label in a pill, as in every table. */

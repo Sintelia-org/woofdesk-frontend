@@ -1,4 +1,5 @@
 "use client";
+import { Unset } from "@/components/grooming-marks";
 import { AppearGroup, AppearItem } from "@/components/appear";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -20,7 +21,10 @@ import {
   TogglePetModal,
   PetDetailsModal,
 } from "@/components/modals/pets";
-import { PetsSummary } from "@/features/pets/components/pets-summary";
+import {
+  PetsSummary,
+  usePetsSummary,
+} from "@/features/pets/components/pets-summary";
 import { getPets } from "@/features/pets/requests";
 import { type Pet, sizeLabels } from "@/features/pets/schemas";
 import { useSession } from "@/features/session/session.client";
@@ -63,6 +67,7 @@ export function PetsPage() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const totals = usePetsSummary().data;
   const columns: TableColumn<Pet>[] = [
     {
       label: "Nombre",
@@ -96,7 +101,7 @@ export function PetsPage() {
             {sizeLabels[item.size]}
           </span>
         ) : (
-          <span className="text-base-content/60">Sin informar</span>
+          <Unset />
         ),
       width: "1fr",
     },
@@ -161,6 +166,7 @@ export function PetsPage() {
       >
         <ActiveFilter
           value={active}
+          totals={totals}
           onChange={(value) => {
             setActive(value);
             setPage(1);

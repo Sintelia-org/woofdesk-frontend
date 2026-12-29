@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { format, formatDistanceStrict, isSameDay } from "date-fns";
+import { differenceInCalendarDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   CalendarClockIcon,
@@ -20,6 +20,7 @@ import {
   UpdateAppointmentModal,
   type AppointmentAction,
 } from "@/components/modals/appointments";
+import { CalendarLeaf } from "@/components/grooming-marks";
 import { Button } from "@/components/shadcn/button";
 import {
   Dropdown,
@@ -73,12 +74,12 @@ const time = (value: string) => format(new Date(value), "HH:mm");
 /** Rows listed before "Ver todos", so the panel keeps a steady height. */
 const ROWS_SHOWN = 5;
 
-function whenLabel(appointment: AppointmentSummary, now: Date) {
-  const start = new Date(appointment.datetime);
-  const day = isSameDay(start, now)
-    ? "Hoy"
-    : capitalize(format(start, "EEE d MMM", { locale: es }).replace(".", ""));
-  return `${day} ${time(appointment.datetime)}`;
+/** "Hace 21 días", "Mañana": how far the appointment's day is. */
+function distanceLabel(start: Date, now: Date) {
+  const days = differenceInCalendarDays(start, now);
+  if (days === 0) return "Hoy";
+  if (Math.abs(days) === 1) return days < 0 ? "Ayer" : "Mañana";
+  return days < 0 ? `Hace ${-days} días` : `En ${days} días`;
 }
 
 function rowTitle(item: PendingItem) {
@@ -86,18 +87,6 @@ function rowTitle(item: PendingItem) {
   if (item.kind === "unclosed") return `${pet} sigue agendado`;
   if (item.kind === "unassigned") return `Nadie va a atender a ${pet}`;
   return `${pet} quedó fuera del horario`;
-}
-
-function rowDetail(item: PendingItem, now: Date) {
-  const { appointment } = item;
-  const when = `${whenLabel(appointment, now)} (${formatDistanceStrict(
-    new Date(appointment.datetime),
-    now,
-    { locale: es, addSuffix: true },
-  )})`;
-  return item.kind === "outside"
-    ? `${when}. ${item.reason}`
-    : `${when}, ${appointment.clientName}`;
 }
 
 /** "Asignar" opens the staff list, those free at that time first. */
@@ -334,69 +323,89 @@ export function PendingQueue({
         {shown.map((item) => {
           const { appointment } = item;
           const style = pendingStyles[item.kind];
+          const start = new Date(appointment.datetime);
+          const badge =
+            item.kind === "outside" ? item.reason : distanceLabel(start, now);
           const edit = () => setEditId(appointment.id);
           const cancel = () => setAction({ appointment, action: "cancel" });
           return (
             <li
               key={appointment.id}
-              className="border-base-300 flex h-14 items-center gap-3 border-b last:border-b-0"
+              className="border-base-300 flex min-h-20 flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b py-2 last:border-b-0 @md:h-20 @md:flex-nowrap"
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-full",
-                  style.tone,
-                )}
-              >
-                <style.Icon className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
+              <CalendarLeaf date={start} />
+              {/* Below @md the actions wrap under the text. */}
+              <div className="min-w-44 flex-1 @md:min-w-0">
                 <p className="truncate text-sm font-bold">
                   <span className="sr-only">{style.label}: </span>
                   {rowTitle(item)}
                 </p>
+                <p className="text-base-content/70 truncate text-xs tabular-nums">
+                  <time dateTime={appointment.datetime}>
+                    {capitalize(format(start, "EEEE", { locale: es }))}
+                    <span className="sr-only">
+                      {format(start, " d 'de' MMMM", { locale: es })}
+                    </span>{" "}
+                    a las {time(appointment.datetime)}
+                  </time>
+                  , de{" "}
+                  <strong className="text-base-content font-semibold">
+                    {appointment.clientName}
+                  </strong>
+                </p>
                 <p
-                  title={rowDetail(item, now)}
-                  className="text-base-content/70 mt-0.5 truncate text-xs tabular-nums"
+                  title={badge}
+                  className={cn(
+                    "mt-1 inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold",
+                    style.tone,
+                  )}
                 >
-                  {rowDetail(item, now)}
+                  <style.Icon aria-hidden="true" className="size-3 shrink-0" />
+                  <span className="truncate">{badge}</span>
                 </p>
               </div>
-              {item.kind === "unassigned" ? (
-                <AssignMenu
-                  appointment={appointment}
-                  employees={employees}
-                  employeesFailed={employeesFailed}
-                  appointments={appointments}
+              <div className="flex shrink-0 items-center gap-3">
+                {item.kind === "unassigned" ? (
+                  <AssignMenu
+                    appointment={appointment}
+                    employees={employees}
+                    employeesFailed={employeesFailed}
+                    appointments={appointments}
+                  />
+                ) : item.kind === "outside" ? (
+                  <Button size="sm" variant="neutral" onClick={edit}>
+                    <CalendarClockIcon
+                      aria-hidden="true"
+                      className="size-3.5"
+                    />
+                    Cambiar fecha
+                  </Button>
+                ) : isAdmin ? (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={() =>
+                      setAction({ appointment, action: "complete" })
+                    }
+                  >
+                    <CheckIcon aria-hidden="true" className="size-3.5" />
+                    Completar
+                  </Button>
+                ) : (
+                  // Completing is ADMIN-only; the other roles can only cancel.
+                  <Button size="sm" variant="danger" onClick={cancel}>
+                    <XIcon aria-hidden="true" className="size-3.5" />
+                    Cancelar turno
+                  </Button>
+                )}
+                <MoreMenu
+                  petName={appointment.petName}
+                  onEdit={item.kind === "outside" ? undefined : edit}
+                  onCancel={
+                    item.kind === "unclosed" && !isAdmin ? undefined : cancel
+                  }
                 />
-              ) : item.kind === "outside" ? (
-                <Button size="sm" variant="neutral" onClick={edit}>
-                  <CalendarClockIcon aria-hidden="true" className="size-3.5" />
-                  Cambiar fecha
-                </Button>
-              ) : isAdmin ? (
-                <Button
-                  size="sm"
-                  variant="default"
-                  onClick={() => setAction({ appointment, action: "complete" })}
-                >
-                  <CheckIcon aria-hidden="true" className="size-3.5" />
-                  Completar
-                </Button>
-              ) : (
-                // Completing is ADMIN-only; the other roles can only cancel.
-                <Button size="sm" variant="danger" onClick={cancel}>
-                  <XIcon aria-hidden="true" className="size-3.5" />
-                  Cancelar turno
-                </Button>
-              )}
-              <MoreMenu
-                petName={appointment.petName}
-                onEdit={item.kind === "outside" ? undefined : edit}
-                onCancel={
-                  item.kind === "unclosed" && !isAdmin ? undefined : cancel
-                }
-              />
+              </div>
             </li>
           );
         })}

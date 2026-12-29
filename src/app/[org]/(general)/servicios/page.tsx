@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { SparklesIcon } from "lucide-react";
+import { ShowerHeadIcon } from "lucide-react";
 import { GeneralHeader } from "@/components/header";
 import { SearchToolbar, ActionButtons } from "@/components/entity-ui";
 import { AppearGroup, AppearItem } from "@/components/appear";
@@ -63,7 +63,7 @@ export default function ServicesPage() {
     <AppearGroup className="grid-page flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8">
       <GeneralHeader
         title="Servicios"
-        Svg={SparklesIcon}
+        Svg={ShowerHeadIcon}
         count={servicesQuery.data?.length}
         description="Un catálogo de cuidados pensado para cada mascota. El precio se define al agendar."
         button={
