@@ -18,7 +18,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/organization/OrganizationController.java
   - backend:src/main/java/com/peluqueria/turnos/onboarding/OnboardingController.java
 backend_ref: c434710
-verificado: 2026-12-11
+verificado: 2026-12-28
 ---
 
 # Contrato con `woofdesk-backend`
@@ -32,6 +32,7 @@ Backend Spring Boot en `../woofdesk-backend`, branch de referencia `origin/main`
 - El CSRF se exige solo en escrituras (no GET/HEAD/OPTIONS) **que llevan cookie de sesión**. Sin sesión, una escritura da 401, no 403.
 - Exentos de CSRF: login, registro (`/api/auth/register`), forgot-password, reset-password y `/api/platform/**`. **Logout no está exento**: necesita el header.
 - Si falta la cookie `XSRF-TOKEN`, `GET /api/auth/me` la vuelve a emitir.
+- En `origin/main`, cada pedido con sesión borra `XSRF-TOKEN` y la escritura siguiente puede dar 403. Corregido en la rama `feature/agenda-y-ventas` del backend.
 - El frontend tiene que poder leer `XSRF-TOKEN`: mismo host, proxy o dominio de cookie compartido. Un despliegue cross-site necesita cambios en el backend.
 - Las cookies salen con `Secure` por defecto. En http local hay que desactivarlo por configuración del backend **(sin confirmar qué variable)**.
 - CORS solo deja pasar los headers `Content-Type` y `X-XSRF-TOKEN`. No agregues headers propios.
@@ -77,44 +78,68 @@ Formato `ProblemDetail` (`type`, `title`, `status`, `detail`) con propiedades ex
 
 Valores de `code`:
 
-| Code                           | Status | Extra               | Dónde                                                                                                            |
-| ------------------------------ | ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `DUPLICATE_PHONE`              | 409    | `existingClients`   | Clientes; se saltea con `?confirmDuplicate=true`                                                                 |
-| `DUPLICATE_SERVICE_NAME`       | 409    | `existingServiceId` | Servicios                                                                                                        |
-| `DUPLICATE_EMAIL`              | 409    | —                   | Usuarios y registro; el mail es único entre **todas** las organizaciones                                         |
-| `LAST_ADMIN`                   | 409    | —                   | Usuarios                                                                                                         |
-| `USER_ALREADY_LINKED`          | 409    | `employeeId`        | Personal                                                                                                         |
-| `APPOINTMENT_MODIFIED`         | 409    | `currentVersion`    | Turnos, `version` desactualizada                                                                                 |
-| `APPOINTMENT_COMPLETED`        | 409    | `state`             | Turnos                                                                                                           |
-| `APPOINTMENT_NOT_COMPLETED`    | 409    | `state`             | Turnos, al reabrir                                                                                               |
-| `CONCURRENT_MODIFICATION`      | 409    | —                   | Escritura simultánea                                                                                             |
-| `TOO_MANY_ATTEMPTS`            | 429    | `retryAfterSeconds` | Login (5 por mail o 30 por IP en 15 min) y registro (5 por IP por hora)                                          |
-| `ORGANIZATION_REQUIRED`        | 403    | —                   | Todo, salvo `/me`, crear la organización, cambio de contraseña y logout, mientras la organización no está creada |
-| `ORGANIZATION_ALREADY_CREATED` | 409    | —                   | `POST /api/organization` repetido; los cambios van por PUT                                                       |
+| Code                           | Status | Extra                     | Dónde                                                                                                            |
+| ------------------------------ | ------ | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `DUPLICATE_PHONE`              | 409    | `existingClients`         | Clientes; se saltea con `?confirmDuplicate=true`                                                                 |
+| `DUPLICATE_SERVICE_NAME`       | 409    | `existingServiceId`       | Servicios                                                                                                        |
+| `DUPLICATE_EMAIL`              | 409    | —                         | Usuarios y registro; el mail es único entre **todas** las organizaciones                                         |
+| `LAST_ADMIN`                   | 409    | —                         | Usuarios                                                                                                         |
+| `USER_ALREADY_LINKED`          | 409    | `employeeId`              | Personal                                                                                                         |
+| `APPOINTMENT_MODIFIED`         | 409    | `currentVersion`          | Turnos, `version` desactualizada                                                                                 |
+| `APPOINTMENT_COMPLETED`        | 409    | `state`                   | Turnos                                                                                                           |
+| `APPOINTMENT_CANCELLED`        | 409    | `state`                   | Turnos: editar, completar, cancelar, asignar o eliminar uno cancelado                                            |
+| `APPOINTMENT_NOT_CANCELLED`    | 409    | `state`                   | Turnos, `restore`                                                                                                |
+| `OUTSIDE_BUSINESS_HOURS`       | 409    | según la regla            | Turnos, fuera del horario o en un día u horario sin atención                                                     |
+| `SCHEDULE_FULL`                | 409    | `overlapping`, `capacity` | Turnos, por encima de la capacidad                                                                               |
+| `APPOINTMENT_NOT_COMPLETED`    | 409    | `state`                   | Turnos, al reabrir                                                                                               |
+| `CONCURRENT_MODIFICATION`      | 409    | —                         | Escritura simultánea                                                                                             |
+| `TOO_MANY_ATTEMPTS`            | 429    | `retryAfterSeconds`       | Login (5 por mail o 30 por IP en 15 min) y registro (5 por IP por hora)                                          |
+| `ORGANIZATION_REQUIRED`        | 403    | —                         | Todo, salvo `/me`, crear la organización, cambio de contraseña y logout, mientras la organización no está creada |
+| `ORGANIZATION_ALREADY_CREATED` | 409    | —                         | `POST /api/organization` repetido; los cambios van por PUT                                                       |
 
 ## Paginación
 
-- Paginados (`PageResponse {content, page, size, totalElements, totalPages}`): clientes, mascotas, personal, usuarios y el historial de turnos.
+- Paginados (`PageResponse {content, page, size, totalElements, totalPages}`): clientes, mascotas, personal, usuarios y el historial de turnos (cliente y mascota).
 - `page` empieza en **0**; la UI muestra desde 1. `size` va de 1 a 100; el backend lo recorta.
-- Devuelven un array sin paginar: turnos, servicios, razas y roles. Esas pantallas paginan del lado del cliente.
+- Devuelven un array sin paginar: turnos, servicios, razas, roles, ventas, excepciones de horario y `/api/employees/options`. Esas pantallas paginan del lado del cliente.
 - El orden lo fija el backend. Las tablas solo reordenan la página cargada.
 
 ## PUT reemplaza, pero no siempre igual
 
 Mandá siempre el objeto completo. Lo que se omite se trata distinto según la entidad:
 
-- Turno: omitir `paymentMethod` o `info` los **borra**; omitir `maintenance`, `discounts` o `surcharges` conserva lo anterior.
+- Turno: omitir `paymentMethod` o `info` los **borra**; omitir `maintenance`, `discounts`, `surcharges`, `durationMinutes` o `employeeIds` conserva lo anterior.
 - Mascota: lo omitido se borra, salvo `allergy`, que conserva su valor.
 - Personal: omitir `userId` **desvincula** el usuario.
 - Usuario: omitir `phone` lo borra. La contraseña no va en el PUT.
 
-## Lo que la UI simula sin backend
+## Horarios, personal, cancelación, totales y ventas
 
-Horarios de atención, días sin atención, capacidad, duración y fin del turno, personal asignado y el estado cancelado viven en `localStorage` hasta que el backend los implemente (modelo en `propuesta-modelo-agenda.md`; detalle en `docs/dominios/turnos/horarios-y-capacidad.md`). Los payloads a `/api/appointments` no llevan `durationMinutes` ni `employeeIds`: `toApiPayload` los saca.
+Acordado en el issue 1 de `woofdesk-backend` y su contrato ampliado. Probado contra el backend de la rama `feature/agenda-y-ventas` (2026-12-28). Hasta que se una, `origin/main` no tiene estos endpoints.
+
+| Endpoint                                              | Roles               | Notas                                                                                                                              |
+| ----------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/schedule`                                   | Todos               | `configured`, siempre 7 días (1 = lunes), `capacity`, `defaultDurationMinutes`. Con `configured: false` es una sugerencia          |
+| `PUT /api/schedule`                                   | ADMIN               | El mismo objeto sin `configured`; reemplaza todo                                                                                   |
+| `GET /api/schedule/exceptions?from&to`                | Todos               | Los dos opcionales. **Sin `from`, desde hoy.** `kind` distingue `CLOSURE` (`startsOn`, `endsOn`) de `BLOCK` (`date`, `from`, `to`) |
+| `POST` / `DELETE /{id}` de `/api/schedule/exceptions` | ADMIN               | El POST manda `allDay`, `startsOn`, `endsOn`, `from`, `to`, `reason`                                                               |
+| `POST` / `PUT /api/appointments`                      | ADMIN, RECEPTIONIST | Suman `durationMinutes` (15 a 720) y `employeeIds` (reemplaza; `[]` = nadie)                                                       |
+| `PUT /api/appointments/{id}/employees`                | ADMIN, RECEPTIONIST | `{ employeeIds }`                                                                                                                  |
+| `POST /api/appointments/{id}/cancel`                  | ADMIN, RECEPTIONIST | `{ reason }`, opcional, hasta 250                                                                                                  |
+| `POST /api/appointments/{id}/restore`                 | ADMIN               | Solo cancelados; vuelve a controlar la disponibilidad                                                                              |
+| `GET /api/employees/options`                          | Todos               | Activos: `id`, `name`, `role`. Sin paginar                                                                                         |
+| `GET /api/clients/summary`                            | Todos               | `{ active, inactive }`                                                                                                             |
+| `GET /api/pets/summary`                               | Todos               | Suma `activeBySize`, siempre con las cinco claves (`UNKNOWN` = sin tamaño)                                                         |
+| `GET /api/sales?from&to`                              | Todos               | Obligatorios, hasta 62 días, la más reciente primero                                                                               |
+| `POST /api/sales`                                     | ADMIN, RECEPTIONIST | `soldAt` omitido = ahora                                                                                                           |
+| `DELETE /api/sales/{id}`                              | ADMIN               | 204                                                                                                                                |
+
+- Los turnos (lista, historiales y detalle) traen `durationMinutes`, `endsAt`, `employees` y `cancelReason`. El frontend los valida como obligatorios: si falta uno, la pantalla muestra el error de formato.
+- No hay parámetro para forzar un turno fuera de horario o sin lugar.
 
 ## Endpoints que la UI todavía no usa
 
-- `GET /api/clients/{id}/appointments` y `GET /api/pets/{id}/appointments`: historial paginado, cualquier rol.
+- `GET /api/clients/{id}/appointments`: historial paginado, cualquier rol.
 - `/api/platform/**`: alta de organizaciones con clave propia. No es para el navegador; no lo consumas.
 
 ## Problemas conocidos

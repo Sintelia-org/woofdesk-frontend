@@ -37,6 +37,19 @@ export const petSchema = auditSchema.extend({
   active: z.boolean(),
 });
 export type Pet = z.infer<typeof petSchema>;
+const petCount = z.number().int().nonnegative();
+export const petsSummarySchema = z.object({
+  active: petCount,
+  inactive: petCount,
+  /** UNKNOWN: pets without a size. */
+  activeBySize: z.object({
+    SMALL: petCount,
+    MEDIUM: petCount,
+    LARGE: petCount,
+    GIANT: petCount,
+    UNKNOWN: petCount,
+  }),
+});
 export const petInputSchema = z.object({
   clientId: z.number().int().positive("Seleccioná un cliente"),
   species: z.enum(["DOG", "CAT", "OTHER"]),

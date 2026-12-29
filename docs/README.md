@@ -8,7 +8,7 @@ Lo que el código no muestra solo: reglas de negocio, trampas, decisiones tomada
 | Entender un término de negocio o su nombre en el código                           | [glosario.md](glosario.md)                                                         |
 | Consumir un endpoint, manejar un error o tocar cookies/CSRF                       | [backend/contrato.md](backend/contrato.md)                                         |
 | Tocar precios, descuentos o recargos de un turno                                  | [dominios/turnos/precios-y-ajustes.md](dominios/turnos/precios-y-ajustes.md)       |
-| Completar, reabrir, eliminar, editar o arrastrar turnos                           | [dominios/turnos/estados-y-acciones.md](dominios/turnos/estados-y-acciones.md)     |
+| Completar, cancelar, volver a agendar, eliminar, editar o arrastrar turnos        | [dominios/turnos/estados-y-acciones.md](dominios/turnos/estados-y-acciones.md)     |
 | Trabajar con fechas, zonas horarias, las tarjetas o el calendario de Turnos       | [dominios/turnos/fechas-y-calendario.md](dominios/turnos/fechas-y-calendario.md)   |
 | Tocar horarios de atención, capacidad, duración, personal o cancelación de turnos | [dominios/turnos/horarios-y-capacidad.md](dominios/turnos/horarios-y-capacidad.md) |
 | Cambiar el login, la sesión, la navegación o los permisos                         | [dominios/acceso/sesion-y-permisos.md](dominios/acceso/sesion-y-permisos.md)       |
@@ -16,6 +16,7 @@ Lo que el código no muestra solo: reglas de negocio, trampas, decisiones tomada
 | Tocar clientes, mascotas, teléfonos o razas                                       | [dominios/clientes-y-mascotas.md](dominios/clientes-y-mascotas.md)                 |
 | Tocar personal o usuarios                                                         | [dominios/equipo.md](dominios/equipo.md)                                           |
 | Cambiar métricas o datos del Resumen                                              | [dominios/resumen.md](dominios/resumen.md)                                         |
+| Tocar las ventas del petshop                                                      | [dominios/ventas.md](dominios/ventas.md)                                           |
 
 ## Formato
 

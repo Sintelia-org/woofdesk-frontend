@@ -86,6 +86,10 @@ export function EmployeeModal({
       await queryClient.invalidateQueries({
         queryKey: ["employees", session.data?.orgId],
       });
+      // Appointments show the name of who attends them.
+      await queryClient.invalidateQueries({
+        queryKey: ["appointments", session.data?.orgId],
+      });
       toast.success(employee ? "Cambios guardados" : "Empleado agregado");
       onClose();
     },

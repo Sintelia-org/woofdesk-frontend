@@ -9,6 +9,13 @@ export const employeeSchema = auditSchema.extend({
   active: z.boolean(),
 });
 export type Employee = z.infer<typeof employeeSchema>;
+/** An active employee as every role may see it, to assign appointments. */
+export const employeeOptionSchema = employeeSchema.pick({
+  id: true,
+  name: true,
+  role: true,
+});
+export type EmployeeOption = z.infer<typeof employeeOptionSchema>;
 export const employeeInputSchema = z.object({
   name: z.string().trim().min(1, "Ingresá un nombre").max(150),
   phone: optionalPhoneSchema,

@@ -11,6 +11,10 @@ export const clientSchema = auditSchema.extend({
   active: z.boolean(),
 });
 export type Client = z.infer<typeof clientSchema>;
+export const clientsSummarySchema = z.object({
+  active: z.number().int().nonnegative(),
+  inactive: z.number().int().nonnegative(),
+});
 export const clientInputSchema = z.object({
   name: z.string().trim().min(1, "Ingresá un nombre").max(150),
   phone: phoneSchema,

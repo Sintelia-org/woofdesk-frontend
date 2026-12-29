@@ -1,6 +1,7 @@
 ---
 fuentes:
   - src/features/employees/schemas.ts
+  - src/features/employees/requests.ts
   - src/features/users/schemas.ts
   - src/components/modals/employees.tsx
   - src/components/modals/users.tsx
@@ -9,7 +10,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/employee/EmployeeService.java
   - backend:src/main/java/com/peluqueria/turnos/user/UserService.java
 backend_ref: 0f52ed1
-verificado: 2026-12-21
+verificado: 2026-12-28
 ---
 
 # Equipo: personal y usuarios
@@ -22,7 +23,8 @@ verificado: 2026-12-21
 - El rol del empleado y el del usuario son **campos independientes**. No se sincronizan.
 - Activar o desactivar uno no afecta al otro.
 - En un PUT de personal, omitir `userId` desvincula el usuario.
-- Los turnos **no** tienen un empleado asignado.
+- Un turno puede tener cero, uno o varios empleados asignados (ver `docs/dominios/turnos/horarios-y-capacidad.md`). Desactivar a alguien no lo saca de los turnos que ya tenía.
+- `/api/employees` es solo ADMIN. Para elegir quién atiende, todos los roles usan `GET /api/employees/options`: activos, sin teléfono ni usuario.
 
 ## Usuarios
 

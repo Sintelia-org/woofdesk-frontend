@@ -84,6 +84,10 @@ export function UserModal({
       await queryClient.invalidateQueries({
         queryKey: ["employees", session.data?.orgId],
       });
+      // Sales show the name of who registered them.
+      await queryClient.invalidateQueries({
+        queryKey: ["sales", session.data?.orgId],
+      });
       await queryClient.invalidateQueries({ queryKey: ["session"] });
       toast.success(user ? "Cambios guardados" : "Usuario agregado");
       onClose();

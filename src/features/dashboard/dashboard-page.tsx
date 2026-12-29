@@ -18,6 +18,7 @@ import {
   InfoIcon,
   LayoutDashboardIcon,
   PawPrintIcon,
+  PlusIcon,
   RefreshCwIcon,
   ScissorsIcon,
   ShoppingBagIcon,
@@ -34,6 +35,7 @@ import { NavigationLink as Link } from "@/components/layout/route-navigation";
 import { Modal } from "@/components/modal";
 import { Button } from "@/components/shadcn/button";
 import { CreateAppointmentModal } from "@/components/modals/appointments";
+import { CreateSaleModal, SalesModal } from "@/components/modals/sales";
 import { MonthlyDatePicker } from "@/components/date";
 import { ChartSkeleton } from "@/components/skeletons";
 import { calendarDay } from "@/features/appointments/calendar";
@@ -42,12 +44,13 @@ import {
   stateLabels,
   type AppointmentSummary,
 } from "@/features/appointments/schemas";
-import { getEmployees } from "@/features/employees/requests";
+import { getEmployeeOptions } from "@/features/employees/requests";
 import { getPet } from "@/features/pets/requests";
+import { getMonthSales } from "@/features/sales/requests";
 import { daySchedule } from "@/features/schedule/availability";
 import {
+  getSchedule,
   getScheduleExceptions,
-  getScheduleSettings,
 } from "@/features/schedule/requests";
 import { useSession } from "@/features/session/session.client";
 import type { OnboardingStatus } from "@/features/session/session.common";
@@ -57,9 +60,8 @@ import type { ServerError } from "@/lib/types";
 import { pendingItems, upcomingDays } from "./agenda-insights";
 import type { DailyIncome } from "./daily-income-chart";
 import { exampleAgenda, SHOW_EXAMPLE_AGENDA } from "./example-agenda";
-import { dashboardExampleData } from "./example-data";
 import { capitalize, wholeMoney } from "./format";
-import { FreeSlots } from "./free-slots";
+import { FreeSlots, FreeSlotsUnconfigured } from "./free-slots";
 import { PanelPlaceholder } from "./panel";
 import { PendingQueue } from "./pending-queue";
 import { RollingNumber } from "./rolling-number";
@@ -104,6 +106,7 @@ function MetricCard({
   Icon,
   tone,
   loading,
+  action,
 }: {
   label: string;
   value: string;
@@ -111,6 +114,8 @@ function MetricCard({
   Icon: LucideIcon;
   tone: keyof typeof metricTones;
   loading: boolean;
+  /** A small icon button beside the label. */
+  action?: ReactNode;
 }) {
   return (
     <AppearArticle className="border-secondary/50 from-base-100 via-base-100 to-secondary/45 rounded-box flex flex-col gap-1.5 border bg-linear-to-br px-4 py-3.5 @5xl:col-span-2">
@@ -119,7 +124,8 @@ function MetricCard({
           aria-hidden="true"
           className={cn("size-4 shrink-0", metricTones[tone])}
         />
-        {label}
+        <span className="min-w-0 flex-1">{label}</span>
+        {action}
       </p>
       {loading ? (
         <MetricSkeleton />
@@ -140,17 +146,22 @@ function MetricCard({
   );
 }
 
-/** The month's income, the leading total: appointments plus sales. */
+/**
+ * The month's income, the leading total: appointments plus sales. When sales
+ * failed to load it says so and names the figure as appointments only, so a
+ * partial amount never passes for the total.
+ */
 function IncomeSpotlight({
   services,
   sales,
   loading,
 }: {
   services: number;
-  sales: number;
+  /** undefined when the sales could not be loaded. */
+  sales: number | undefined;
   loading: boolean;
 }) {
-  const total = services + sales;
+  const total = services + (sales ?? 0);
   return (
     <AppearArticle className="spotlight text-neutral-content rounded-box flex flex-col gap-1.5 px-4.5 py-3.5 @2xl:col-span-3">
       <p className="text-neutral-content/80 flex items-center gap-2 text-xs font-semibold">
@@ -158,7 +169,9 @@ function IncomeSpotlight({
           aria-hidden="true"
           className="text-primary size-4 shrink-0"
         />
-        Ganancia del mes
+        {!loading && sales === undefined
+          ? "Ganancia del mes, solo turnos"
+          : "Ganancia del mes"}
       </p>
       {loading ? (
         <MetricSkeleton dark />
@@ -167,34 +180,42 @@ function IncomeSpotlight({
           <p className="text-3xl leading-tight font-bold tracking-tight">
             <RollingNumber value={wholeMoney(total)} />
           </p>
-          <progress
-            className="share-meter mt-0.5"
-            value={services}
-            max={total || 1}
-            aria-label="Parte de la ganancia que viene de los turnos"
-          />
-          <ul className="text-neutral-content/80 flex flex-wrap gap-x-4.5 gap-y-1 text-xs">
-            <li className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="bg-primary size-2 rounded-xs"
+          {sales === undefined ? (
+            <p role="alert" className="text-neutral-content/80 text-xs">
+              Faltan las ventas: no se pudieron cargar.
+            </p>
+          ) : (
+            <>
+              <progress
+                className="share-meter mt-0.5"
+                value={services}
+                max={total || 1}
+                aria-label="Parte de la ganancia que viene de los turnos"
               />
-              Turnos{" "}
-              <strong className="text-neutral-content">
-                {wholeMoney(services)}
-              </strong>
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="bg-secondary size-2 rounded-xs"
-              />
-              Ventas{" "}
-              <strong className="text-neutral-content">
-                {wholeMoney(sales)}
-              </strong>
-            </li>
-          </ul>
+              <ul className="text-neutral-content/80 flex flex-wrap gap-x-4.5 gap-y-1 text-xs">
+                <li className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="bg-primary size-2 rounded-xs"
+                  />
+                  Turnos{" "}
+                  <strong className="text-neutral-content">
+                    {wholeMoney(services)}
+                  </strong>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="bg-secondary size-2 rounded-xs"
+                  />
+                  Ventas{" "}
+                  <strong className="text-neutral-content">
+                    {wholeMoney(sales)}
+                  </strong>
+                </li>
+              </ul>
+            </>
+          )}
         </>
       )}
     </AppearArticle>
@@ -369,7 +390,7 @@ export function DashboardPage() {
   const now = new Date();
   const today = localDate(now);
   // Sample data for every panel while SHOW_EXAMPLE_AGENDA is on; the real
-  // queries stay disabled meanwhile.
+  // agenda queries stay disabled meanwhile. Sales are always the real ones.
   const example = SHOW_EXAMPLE_AGENDA ? exampleAgenda(now) : undefined;
   // The picked day sets the month of every total and the day shown in the
   // chart; clicking a bar picks that day back.
@@ -381,6 +402,7 @@ export function DashboardPage() {
     durationMinutes?: number;
   }>();
   const [detailId, setDetailId] = useState<number>();
+  const [salesModal, setSalesModal] = useState<"list" | "create">();
 
   const monthStart = new Date(month + "-01T12:00:00");
   const monthEnd = endOfMonth(monthStart);
@@ -406,6 +428,15 @@ export function DashboardPage() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const salesQuery = useQuery<
+    Awaited<ReturnType<typeof getMonthSales>>,
+    ServerError
+  >({
+    queryKey: ["sales", orgId, month],
+    queryFn: () => getMonthSales(month),
+    enabled: !!orgId,
+    retry: false,
+  });
   // Four weeks back finds appointments left open; a month ahead finds those
   // that fell outside the hours after a schedule change. API limit: 62 days.
   const agendaRange = {
@@ -430,22 +461,23 @@ export function DashboardPage() {
   });
   const settingsQuery = useQuery({
     queryKey: ["schedule", orgId, "settings"],
-    queryFn: () => getScheduleSettings(orgId ?? 0),
+    queryFn: getSchedule,
     enabled: !!orgId && !example,
   });
   const exceptionsQuery = useQuery({
-    queryKey: ["schedule", orgId, "exceptions"],
-    queryFn: () => getScheduleExceptions(orgId ?? 0),
+    // The panels only look ahead, from today on this device.
+    queryKey: ["schedule", orgId, "exceptions", today, agendaRange.to],
+    queryFn: () => getScheduleExceptions({ from: today, to: agendaRange.to }),
     enabled: !!orgId && !example,
   });
-  // The staff list is ADMIN-only in the API; the other roles do without it.
+  // Only the roles that assign appointments need the staff here.
   const employeesQuery = useQuery<
-    Awaited<ReturnType<typeof getEmployees>>,
+    Awaited<ReturnType<typeof getEmployeeOptions>>,
     ServerError
   >({
-    queryKey: ["employees", orgId, "picker"],
-    queryFn: () => getEmployees({ page: 0, size: 100, active: true }),
-    enabled: !!orgId && isAdmin && !example,
+    queryKey: ["employees", orgId, "options"],
+    queryFn: getEmployeeOptions,
+    enabled: !!orgId && canWrite && !example,
     retry: false,
   });
 
@@ -473,18 +505,11 @@ export function DashboardPage() {
   const todaySchedule = agenda
     ? daySchedule(today, agenda.settings, agenda.exceptions)
     : undefined;
-  const staff = example
-    ? isAdmin
-      ? example.employees
-      : undefined
-    : employeesQuery.data?.content.map(({ id, name }) => ({ id, name }));
+  const staff = example?.employees ?? employeesQuery.data;
   const todayClosedReason = todaySchedule?.closed ? todaySchedule.reason : null;
   // Only roles that can act on an appointment see what needs fixing.
   const showPending = canWrite && !agendaError;
-  const pending =
-    agenda && canWrite
-      ? pendingItems({ ...agenda, now, includeUnassigned: isAdmin })
-      : [];
+  const pending = agenda && canWrite ? pendingItems({ ...agenda, now }) : [];
 
   const agendaDays = agenda
     ? upcomingDays(agenda.appointments, now, UPCOMING_DAY_COUNT)
@@ -546,8 +571,12 @@ export function DashboardPage() {
   const monthLabel = capitalize(
     format(monthStart, "LLLL yyyy", { locale: es }),
   );
-  const { monthlySales, monthlySalesCount, monthlyWorkedHours } =
-    dashboardExampleData;
+  const workedMinutes = completed.reduce(
+    (sum, item) => sum + item.durationMinutes,
+    0,
+  );
+  const sales = salesQuery.isError ? undefined : salesQuery.data;
+  const salesIncome = sales?.reduce((sum, sale) => sum + sale.amount, 0);
 
   return (
     <AppearGroup className="@container flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -578,8 +607,8 @@ export function DashboardPage() {
         >
           <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <p>
-            <strong>Datos de ejemplo.</strong> Los totales, el gráfico y los
-            paneles del día muestran una agenda inventada para probar el diseño.
+            <strong>Datos de ejemplo.</strong> Los turnos de los totales, el
+            gráfico y los paneles del día son inventados, para probar el diseño.
             Las acciones sobre esos turnos van a fallar.
           </p>
         </AppearItem>
@@ -609,8 +638,8 @@ export function DashboardPage() {
           <>
             <IncomeSpotlight
               services={servicesIncome}
-              sales={monthlySales}
-              loading={monthPending}
+              sales={salesIncome}
+              loading={monthPending || salesQuery.isPending}
             />
             <MetricCard
               label="Turnos del mes"
@@ -626,22 +655,59 @@ export function DashboardPage() {
             />
             <MetricCard
               label="Ganancia por ventas"
-              value={wholeMoney(monthlySales)}
+              value={salesIncome === undefined ? "–" : wholeMoney(salesIncome)}
               detail={
-                <>
-                  <strong>{monthlySalesCount}</strong> ventas en el petshop
-                </>
+                sales ? (
+                  <button
+                    type="button"
+                    onClick={() => setSalesModal("list")}
+                    className="decoration-base-content/40 cursor-pointer underline decoration-dotted underline-offset-4 hover:decoration-solid"
+                  >
+                    Ver <strong>{sales.length}</strong>{" "}
+                    {sales.length === 1 ? "venta" : "ventas"} del petshop
+                  </button>
+                ) : (
+                  <>
+                    No se pudieron cargar.{" "}
+                    <button
+                      type="button"
+                      disabled={salesQuery.isFetching}
+                      onClick={() => void salesQuery.refetch()}
+                      className="text-primary-ink cursor-pointer font-semibold hover:underline"
+                    >
+                      {salesQuery.isFetching ? "Reintentando…" : "Reintentar"}
+                    </button>
+                  </>
+                )
               }
               Icon={ShoppingBagIcon}
               tone="warning"
-              loading={monthPending}
+              loading={salesQuery.isPending}
+              action={
+                canWrite ? (
+                  // Taller than the label: the negative margin keeps the
+                  // card's rows lined up with its neighbours.
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="secondary"
+                    className="-my-2"
+                    aria-label="Registrar venta"
+                    title="Registrar venta"
+                    onClick={() => setSalesModal("create")}
+                  >
+                    <PlusIcon aria-hidden="true" className="size-4" />
+                  </Button>
+                ) : undefined
+              }
             />
             <MetricCard
               label="Horas trabajadas"
-              value={`${hoursFormat.format(monthlyWorkedHours)} h`}
+              value={`${hoursFormat.format(workedMinutes / 60)} h`}
               detail={
                 <>
-                  en <strong>{workDays}</strong> días con turnos
+                  en <strong>{workDays}</strong>{" "}
+                  {workDays === 1 ? "día" : "días"} con turnos
                 </>
               }
               Icon={ClockIcon}
@@ -688,6 +754,7 @@ export function DashboardPage() {
                 now={now}
                 isAdmin={isAdmin}
                 employees={staff}
+                employeesFailed={!example && employeesQuery.isError}
                 appointments={agenda.appointments}
               />
             ) : (
@@ -707,7 +774,13 @@ export function DashboardPage() {
               showPending ? "@4xl:col-span-5" : "@4xl:col-span-3",
             )}
           >
-            {agenda ? (
+            {agenda && !agenda.settings.configured ? (
+              <FreeSlotsUnconfigured
+                scheduleHref={
+                  isAdmin ? `/${orgId}/configuracion/horarios` : undefined
+                }
+              />
+            ) : agenda ? (
               <FreeSlots
                 now={now}
                 settings={agenda.settings}
@@ -759,6 +832,16 @@ export function DashboardPage() {
           initialDuration={createDraft.durationMinutes}
           onClose={() => setCreateDraft(undefined)}
         />
+      ) : null}
+      {salesModal === "list" ? (
+        <SalesModal
+          isOpen
+          month={month}
+          onClose={() => setSalesModal(undefined)}
+        />
+      ) : null}
+      {salesModal === "create" ? (
+        <CreateSaleModal isOpen onClose={() => setSalesModal(undefined)} />
       ) : null}
     </AppearGroup>
   );

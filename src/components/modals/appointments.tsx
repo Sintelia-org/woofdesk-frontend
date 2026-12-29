@@ -67,14 +67,15 @@ import {
   deleteAppointment,
   getAppointment,
   getAppointments,
+  getLastVisit,
   restoreAppointment,
   saveAppointment,
 } from "@/features/appointments/requests";
-import { getEmployees } from "@/features/employees/requests";
+import { getEmployeeOptions } from "@/features/employees/requests";
 import { checkSlot } from "@/features/schedule/availability";
 import {
+  getSchedule,
   getScheduleExceptions,
-  getScheduleSettings,
 } from "@/features/schedule/requests";
 import { durationPresets, formatDuration } from "@/features/schedule/schemas";
 import { getServices } from "@/features/services/requests";
@@ -84,10 +85,8 @@ import { money, appointmentDate, roleLabels } from "@/features/shared/format";
 import { useSession } from "@/features/session/session.client";
 import { cn } from "@/lib/cn";
 import { apiClient } from "@/lib/http/client";
-import { getErrorMessage, type UserFacingError } from "@/lib/query";
+import { getErrorMessage } from "@/lib/query";
 import type { ServerError } from "@/lib/types";
-
-type AppointmentError = ServerError | UserFacingError;
 
 async function loadPets(search: string, page: number) {
   const result = await getPets({ search, page, size: 20, active: true });
@@ -123,7 +122,7 @@ export function CreateAppointmentModal({
   // A new appointment starts with the salon's usual duration.
   const settingsQuery = useQuery({
     queryKey: ["schedule", orgId, "settings"],
-    queryFn: () => getScheduleSettings(orgId ?? 0),
+    queryFn: getSchedule,
     enabled: Boolean(orgId),
   });
   if (settingsQuery.data)
@@ -205,19 +204,18 @@ function AppointmentForm({
   const session = useSession();
   const orgId = session.data?.orgId;
   const isAdmin = session.data?.role === "ADMIN";
-  // The staff list is ADMIN-only in the API; other roles keep what is assigned.
   const employeesQuery = useQuery<
-    Awaited<ReturnType<typeof getEmployees>>,
+    Awaited<ReturnType<typeof getEmployeeOptions>>,
     ServerError
   >({
-    queryKey: ["employees", orgId, "picker"],
-    queryFn: () => getEmployees({ page: 0, size: 100, active: true }),
-    enabled: Boolean(orgId) && isAdmin,
+    queryKey: ["employees", orgId, "options"],
+    queryFn: getEmployeeOptions,
+    enabled: Boolean(orgId),
     retry: false,
   });
   const assigned = appointment?.employees ?? [];
-  const staff = [
-    ...(employeesQuery.data?.content.map((employee) => ({
+  const staff: { id: number; name: string; detail?: string }[] = [
+    ...(employeesQuery.data?.map((employee) => ({
       id: employee.id,
       name: employee.name,
       detail: roleLabels[employee.role] ?? employee.role,
@@ -226,9 +224,12 @@ function AppointmentForm({
     ...assigned
       .filter(
         (employee) =>
-          !employeesQuery.data?.content.some((item) => item.id === employee.id),
+          !employeesQuery.data?.some((item) => item.id === employee.id),
       )
-      .map((employee) => ({ ...employee, detail: "Inactivo" })),
+      .map((employee) => ({
+        ...employee,
+        detail: employeesQuery.data ? "Inactivo" : undefined,
+      })),
   ];
   const servicesQuery = useQuery<
     Awaited<ReturnType<typeof getServices>>,
@@ -297,56 +298,42 @@ function AppointmentForm({
     enabled: Boolean(orgId) && petId > 0,
     retry: false,
   });
-  // The API caps date ranges at 62 days, so the last visit is only looked up
-  // within that window. Only completed appointments count: a past one that was
-  // never closed may not have happened, and nothing was charged for it.
-  const historyQuery = useQuery<
-    Awaited<ReturnType<typeof getAppointments>>,
+  const lastVisitQuery = useQuery<
+    Awaited<ReturnType<typeof getLastVisit>>,
     ServerError
   >({
-    queryKey: ["appointments", orgId, "pet-history", petId],
-    queryFn: () =>
-      getAppointments({
-        from: format(addDays(new Date(), -61), "yyyy-MM-dd"),
-        to: format(new Date(), "yyyy-MM-dd"),
-        petId,
-        state: "COMPLETED",
-      }),
+    queryKey: [
+      "appointments",
+      orgId,
+      "last-visit",
+      petId,
+      appointment?.id ?? null,
+    ],
+    queryFn: () => getLastVisit(petId, appointment?.id),
     enabled: Boolean(orgId) && petId > 0,
     retry: false,
   });
-  const lastVisit = historyQuery.data
-    ?.filter(
-      (item) =>
-        item.id !== appointment?.id && new Date(item.datetime) < new Date(),
-    )
-    .reduce<
-      AppointmentSummary | undefined
-    >((latest, item) => (!latest || new Date(item.datetime) > new Date(latest.datetime) ? item : latest), undefined);
-  const mutation = useMutation<Appointment, AppointmentError, AppointmentInput>(
-    {
-      mutationFn: (data) => {
-        if (!orgId) throw new Error("Sin organización");
-        const names = new Map(staff.map((employee) => [employee.id, employee]));
-        return saveAppointment(orgId, {
-          id: appointment?.id,
-          data,
-          employees: data.employeeIds.flatMap((id) => {
-            const employee = names.get(id);
-            return employee ? [{ id, name: employee.name }] : [];
-          }),
-        });
-      },
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: ["appointments", session.data?.orgId],
-        });
-        toast.success(appointment ? "Cambios guardados" : "Turno agregado");
-        if (!appointment) onCreated?.();
-        onClose();
-      },
+  const lastVisit = lastVisitQuery.data ?? undefined;
+  const mutation = useMutation<Appointment, ServerError, AppointmentInput>({
+    mutationFn: (data) =>
+      saveAppointment({
+        id: appointment?.id,
+        // The field drops the seconds; an untouched start keeps its exact
+        // instant so the backend does not take it as a reschedule.
+        data:
+          appointment && data.datetime === toLocalInput(appointment.datetime)
+            ? { ...data, datetime: appointment.datetime }
+            : data,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["appointments", session.data?.orgId],
+      });
+      toast.success(appointment ? "Cambios guardados" : "Turno agregado");
+      if (!appointment) onCreated?.();
+      onClose();
     },
-  );
+  });
   // Only scheduled appointments are editable; the others are reopened first.
   const locked = Boolean(appointment && appointment.state !== "SCHEDULED");
   return (
@@ -410,8 +397,8 @@ function AppointmentForm({
               pet={petQuery.data}
               petError={petQuery.isError}
               lastVisit={lastVisit}
-              historyLoaded={historyQuery.isSuccess}
-              historyError={historyQuery.isError}
+              historyLoaded={lastVisitQuery.isSuccess}
+              historyError={lastVisitQuery.isError}
             />
           ) : null}
           <Field
@@ -478,7 +465,7 @@ function AppointmentForm({
             <AvailabilityHint
               datetime={datetime}
               durationMinutes={duration}
-              excludeId={appointment?.id}
+              appointment={appointment}
             />
           </fieldset>
           <fieldset className="col-span-full flex flex-col gap-2">
@@ -528,54 +515,52 @@ function AppointmentForm({
             <legend className="mb-2 text-sm font-medium">
               Quién lo atiende
             </legend>
-            {isAdmin && employeesQuery.isPending ? (
-              <LoadingSpinner className="size-5" />
-            ) : isAdmin && employeesQuery.isError ? (
-              <ErrorAlert message={getErrorMessage(employeesQuery.error)} />
-            ) : isAdmin ? (
-              staff.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {staff.map((employee) => (
-                    <label
-                      key={employee.id}
-                      className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        className="checkbox checkbox-xs checkbox-primary"
-                        checked={selectedStaff.includes(employee.id)}
-                        onChange={(event) =>
-                          setValue(
-                            "employeeIds",
-                            event.target.checked
-                              ? [...selectedStaff, employee.id]
-                              : selectedStaff.filter(
-                                  (id) => id !== employee.id,
-                                ),
-                          )
-                        }
-                      />
-                      {employee.name}
+            {employeesQuery.isError ? (
+              <ErrorAlert
+                message={`No se pudo cargar el personal. ${getErrorMessage(employeesQuery.error)}`}
+              />
+            ) : null}
+            {employeesQuery.isPending ? (
+              <LoadingSpinner
+                aria-label="Cargando personal"
+                className="size-5"
+              />
+            ) : staff.length ? (
+              <div className="flex flex-wrap gap-2">
+                {staff.map((employee) => (
+                  <label
+                    key={employee.id}
+                    className="border-secondary/30 flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-xs checkbox-primary"
+                      checked={selectedStaff.includes(employee.id)}
+                      onChange={(event) =>
+                        setValue(
+                          "employeeIds",
+                          event.target.checked
+                            ? [...selectedStaff, employee.id]
+                            : selectedStaff.filter((id) => id !== employee.id),
+                        )
+                      }
+                    />
+                    {employee.name}
+                    {employee.detail ? (
                       <span className="text-base-content/60 text-xs">
                         {employee.detail}
                       </span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-base-content/60 text-sm">
-                  Todavía no cargaste personal. Sumalo en Configuración ›
-                  Personal.
-                </p>
-              )
-            ) : (
-              <p className="text-base-content/70 text-sm">
-                {assigned.length
-                  ? assigned.map((employee) => employee.name).join(", ")
-                  : "Sin asignar."}{" "}
-                Solo un administrador puede cambiar quién atiende el turno.
+                    ) : null}
+                  </label>
+                ))}
+              </div>
+            ) : employeesQuery.isSuccess ? (
+              <p className="text-base-content/60 text-sm">
+                {isAdmin
+                  ? "Todavía no hay personal activo. Sumalo en Configuración › Personal."
+                  : "Todavía no hay personal activo. Un administrador puede sumarlo."}
               </p>
-            )}
+            ) : null}
           </fieldset>
 
           <div className="flex w-full items-start gap-4">
@@ -777,16 +762,18 @@ function AppointmentForm({
 }
 /**
  * Live preview of the agenda rules for the chosen time: when the dog leaves and
- * whether the salon is open and has room. Saving checks the same rules again.
+ * whether the salon is open and has room. It never blocks saving: the backend
+ * decides, and its answer is the one shown if it rejects the appointment.
  */
 function AvailabilityHint({
   datetime,
   durationMinutes,
-  excludeId,
+  appointment,
 }: {
   datetime: string;
   durationMinutes: number;
-  excludeId?: number;
+  /** The appointment being edited, which does not compete with itself. */
+  appointment?: Appointment;
 }) {
   const orgId = useSession().data?.orgId;
   const start = new Date(datetime);
@@ -798,13 +785,14 @@ function AvailabilityHint({
   const day = valid ? format(start, "yyyy-MM-dd") : "";
   const settingsQuery = useQuery({
     queryKey: ["schedule", orgId, "settings"],
-    queryFn: () => getScheduleSettings(orgId ?? 0),
+    queryFn: getSchedule,
     enabled: Boolean(orgId),
   });
+  // The day is explicit because the API leaves past days out.
   const exceptionsQuery = useQuery({
-    queryKey: ["schedule", orgId, "exceptions"],
-    queryFn: () => getScheduleExceptions(orgId ?? 0),
-    enabled: Boolean(orgId),
+    queryKey: ["schedule", orgId, "exceptions", day, day],
+    queryFn: () => getScheduleExceptions({ from: day, to: day }),
+    enabled: Boolean(orgId) && valid,
   });
   const dayQuery = useQuery({
     queryKey: ["appointments", orgId, "day", day],
@@ -819,6 +807,13 @@ function AvailabilityHint({
   if (!valid) return null;
   const end = new Date(start.getTime() + durationMinutes * 60_000);
   const leaves = `Sale a las ${format(end, "HH:mm")}`;
+  if (settingsQuery.isError || exceptionsQuery.isError || dayQuery.isError)
+    return (
+      <p className="text-base-content/70 flex items-center gap-2 text-xs">
+        <CircleAlertIcon aria-hidden="true" className="size-3.5" />
+        {leaves}. No se pudo revisar la disponibilidad: se controla al guardar.
+      </p>
+    );
   if (!settingsQuery.data || !exceptionsQuery.data || !dayQuery.data)
     return (
       <p className="text-base-content/60 flex items-center gap-2 text-xs">
@@ -832,9 +827,17 @@ function AvailabilityHint({
     settings: settingsQuery.data,
     exceptions: exceptionsQuery.data,
     appointments: dayQuery.data,
-    excludeId,
+    excludeId: appointment?.id,
   });
-  const free = result.ok ? result.capacity - result.overlapping - 1 : 0;
+  const free =
+    result.ok && result.capacity !== null
+      ? result.capacity - result.overlapping - 1
+      : null;
+  // The backend only checks the time again when the start or duration change.
+  const unmoved =
+    appointment !== undefined &&
+    datetime === toLocalInput(appointment.datetime) &&
+    durationMinutes === appointment.durationMinutes;
   return (
     <p
       role="status"
@@ -858,11 +861,13 @@ function AvailabilityHint({
       )}
       <span>
         <strong className="font-semibold tabular-nums">{leaves}.</strong>{" "}
-        {result.ok
-          ? free
-            ? `Después de este turno queda lugar para ${free} ${free === 1 ? "perro más" : "perros más"} en ese horario.`
-            : "Con este turno se completa el lugar en ese horario."
-          : result.message}
+        {!result.ok
+          ? `${result.message}${unmoved ? " Podés guardar otros cambios sin moverlo." : ""}`
+          : free === null
+            ? "Todavía no hay un horario de atención guardado, así que no se controla la hora ni la cantidad de perros."
+            : free
+              ? `Después de este turno queda lugar para ${free} ${free === 1 ? "perro más" : "perros más"} en ese horario.`
+              : "Con este turno se completa el lugar en ese horario."}
       </span>
     </p>
   );
@@ -1159,6 +1164,20 @@ const dayMonthFormat = new Intl.DateTimeFormat("es-AR", {
   day: "numeric",
   month: "long",
 });
+const dayMonthYearFormat = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+/** The year only when it is not the current one: the last visit can be old. */
+function visitDate(datetime: string) {
+  const date = new Date(datetime);
+  return (
+    date.getFullYear() === new Date().getFullYear()
+      ? dayMonthFormat
+      : dayMonthYearFormat
+  ).format(date);
+}
 const ticketDayFormat = new Intl.DateTimeFormat("es-AR", {
   weekday: "short",
   day: "numeric",
@@ -1192,11 +1211,11 @@ function PetHint({
         .join(", ")
     : null;
   const history = lastVisit
-    ? `Último turno el ${dayMonthFormat.format(new Date(lastVisit.datetime))}: ${lastVisit.services.join(", ")}.`
+    ? `Último turno el ${visitDate(lastVisit.datetime)}: ${lastVisit.services.join(", ")}.`
     : historyError
       ? "No se pudo revisar su último turno."
       : historyLoaded
-        ? "Sin turnos completados en los últimos dos meses."
+        ? "Todavía no tiene turnos completados."
         : null;
   if (!profile && !history && !petError) return null;
   return (
@@ -1367,7 +1386,6 @@ export function AppointmentActionModal({
   onClose: () => void;
 }) {
   const session = useSession();
-  const orgId = session.data?.orgId;
   const queryClient = useQueryClient();
   const [payment, setPayment] = useState(appointment.paymentMethod ?? "");
   const [reason, setReason] = useState("");
@@ -1384,14 +1402,12 @@ export function AppointmentActionModal({
     delete:
       "Se eliminará el turno con sus servicios, descuentos y recargos. Esta acción no se puede deshacer.",
   };
-  const mutation = useMutation<unknown, AppointmentError, number>({
+  const mutation = useMutation<unknown, ServerError, number>({
     mutationFn: async (id) => {
       if (action === "delete") return deleteAppointment(id);
       if (action === "cancel") return cancelAppointment(id, reason);
-      if (action === "reopen" && appointment.state === "CANCELLED") {
-        if (!orgId) throw new Error("Sin organización");
-        return restoreAppointment(orgId, id);
-      }
+      if (action === "reopen" && appointment.state === "CANCELLED")
+        return restoreAppointment(id);
       return (
         await apiClient.post(
           `/api/appointments/${id}/${action}`,
@@ -1451,7 +1467,7 @@ export function AppointmentActionModal({
             Motivo (opcional)
             <Textarea
               value={reason}
-              maxLength={150}
+              maxLength={250}
               placeholder="Por ejemplo: el cliente avisó que no puede venir"
               onChange={(event) => setReason(event.target.value)}
             />

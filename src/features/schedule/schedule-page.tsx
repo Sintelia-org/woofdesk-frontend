@@ -28,9 +28,9 @@ import { getErrorMessage } from "@/lib/query";
 import {
   createScheduleException,
   deleteScheduleException,
+  getSchedule,
   getScheduleExceptions,
-  getScheduleSettings,
-  saveScheduleSettings,
+  saveSchedule,
 } from "./requests";
 import {
   capacityLimits,
@@ -39,6 +39,7 @@ import {
   scheduleExceptionInputSchema,
   scheduleSettingsSchema,
   weekdayLabels,
+  type Schedule,
   type ScheduleException,
   type ScheduleExceptionInput,
   type ScheduleSettings,
@@ -60,7 +61,7 @@ export function SchedulePage() {
   const isAdmin = session.data?.role === "ADMIN";
   const settingsQuery = useQuery({
     queryKey: ["schedule", orgId, "settings"],
-    queryFn: () => getScheduleSettings(orgId ?? 0),
+    queryFn: getSchedule,
     enabled: Boolean(orgId) && isAdmin,
   });
   return (
@@ -73,13 +74,16 @@ export function SchedulePage() {
         <ErrorInformer message="Solo un administrador puede cambiar los horarios." />
       ) : (
         <>
-          <InfoNote className="max-w-3xl">
-            Vista previa: hasta que el servidor guarde los horarios, estos datos
-            quedan solo en este navegador.
-          </InfoNote>
+          {settingsQuery.data && !settingsQuery.data.configured ? (
+            <InfoNote className="max-w-3xl">
+              Todavía no guardaste tus horarios: lo que ves es una sugerencia.
+              Hasta que la guardes, los turnos se agendan a cualquier hora y sin
+              límite de perros. Los días y horarios sin atención sí se respetan.
+            </InfoNote>
+          ) : null}
           <div className="grid max-w-6xl gap-4 xl:grid-cols-[3fr_2fr] xl:items-start">
             {settingsQuery.data && orgId ? (
-              <WeekForm orgId={orgId} settings={settingsQuery.data} />
+              <WeekForm orgId={orgId} schedule={settingsQuery.data} />
             ) : settingsQuery.isError ? (
               <ErrorState
                 error={settingsQuery.error}
@@ -100,10 +104,10 @@ export function SchedulePage() {
 
 function WeekForm({
   orgId,
-  settings,
+  schedule: { configured, ...settings },
 }: {
   orgId: number;
-  settings: ScheduleSettings;
+  schedule: Schedule;
 }) {
   const queryClient = useQueryClient();
   const {
@@ -122,9 +126,9 @@ function WeekForm({
   const duration = watch("defaultDurationMinutes");
   const openDays = days.filter((day) => day.open).length;
   const mutation = useMutation({
-    mutationFn: (data: ScheduleSettings) => saveScheduleSettings(orgId, data),
-    onSuccess: async (saved) => {
-      reset(saved);
+    mutationFn: saveSchedule,
+    onSuccess: async ({ days, capacity, defaultDurationMinutes }) => {
+      reset({ days, capacity, defaultDurationMinutes });
       await queryClient.invalidateQueries({ queryKey: ["schedule", orgId] });
       toast.success("Horarios guardados");
     },
@@ -284,13 +288,16 @@ function WeekForm({
             >
               {isDirty
                 ? "Tenés cambios sin guardar."
-                : `Abre ${plural(openDays, "día", "días")} por semana, con ${plural(capacity, "perro", "perros")} a la vez y turnos de ${formatDuration(duration)}.`}
+                : !configured
+                  ? "Horario sugerido, todavía sin guardar."
+                  : `Abre ${plural(openDays, "día", "días")} por semana, con ${plural(capacity, "perro", "perros")} a la vez y turnos de ${formatDuration(duration)}.`}
             </p>
             <LoadableButton
               type="submit"
               className="btn-primary btn-sm min-w-36"
               isPending={mutation.isPending}
-              disabled={!isDirty}
+              // The suggestion can be saved as it is.
+              disabled={configured && !isDirty}
             >
               Guardar horarios
             </LoadableButton>
@@ -315,9 +322,10 @@ function exceptionWhen(item: ScheduleException) {
 function Exceptions({ orgId }: { orgId: number }) {
   const queryClient = useQueryClient();
   const today = localDate();
+  // Without a range the API returns what is still ahead, today included.
   const exceptionsQuery = useQuery({
-    queryKey: ["schedule", orgId, "exceptions"],
-    queryFn: () => getScheduleExceptions(orgId),
+    queryKey: ["schedule", orgId, "exceptions", "upcoming"],
+    queryFn: () => getScheduleExceptions(),
   });
   const {
     register,
@@ -341,8 +349,7 @@ function Exceptions({ orgId }: { orgId: number }) {
   const startsOn = watch("startsOn");
   const endsOn = watch("endsOn");
   const createMutation = useMutation({
-    mutationFn: (data: ScheduleExceptionInput) =>
-      createScheduleException(orgId, data),
+    mutationFn: createScheduleException,
     onSuccess: async () => {
       reset();
       await queryClient.invalidateQueries({
@@ -352,16 +359,12 @@ function Exceptions({ orgId }: { orgId: number }) {
     },
   });
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteScheduleException(orgId, id),
+    mutationFn: deleteScheduleException,
     onSuccess: () =>
       queryClient.invalidateQueries({
         queryKey: ["schedule", orgId, "exceptions"],
       }),
   });
-  const upcoming =
-    exceptionsQuery.data?.filter(
-      (item) => (item.kind === "BLOCK" ? item.date : item.endsOn) >= today,
-    ) ?? [];
   return (
     <AppearArticle className="border-base-300 bg-base-100 rounded-box flex flex-col overflow-hidden border">
       <div className="border-base-300 border-b px-6 py-5">
@@ -481,12 +484,12 @@ function Exceptions({ orgId }: { orgId: number }) {
         <div className="p-6">
           <ErrorAlert message={getErrorMessage(exceptionsQuery.error)} />
         </div>
-      ) : upcoming.length ? (
+      ) : exceptionsQuery.data.length ? (
         <ul
           aria-label="Próximos días sin atención"
           className="divide-base-300 max-h-96 divide-y overflow-y-auto"
         >
-          {upcoming.map((item) => {
+          {exceptionsQuery.data.map((item) => {
             const Icon = item.kind === "BLOCK" ? TimerOffIcon : CalendarOffIcon;
             const deleting =
               deleteMutation.isPending && deleteMutation.variables === item.id;

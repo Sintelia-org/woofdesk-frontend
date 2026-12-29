@@ -6,14 +6,15 @@ import {
   ChevronRightIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { NavigationLink as Link } from "@/components/layout/route-navigation";
 import { SelectInput } from "@/components/select-input";
 import { Button } from "@/components/shadcn/button";
 import type { AppointmentSummary } from "@/features/appointments/schemas";
 import {
   durationPresets,
   formatDuration,
+  type Schedule,
   type ScheduleException,
-  type ScheduleSettings,
 } from "@/features/schedule/schemas";
 import { cn } from "@/lib/cn";
 import {
@@ -292,6 +293,39 @@ function DayStarts({
 }
 
 /**
+ * Stands in for the panel until the salon saves its schedule: with no hours or
+ * capacity every time is free, so listing starts would say nothing.
+ */
+export function FreeSlotsUnconfigured({
+  scheduleHref,
+}: {
+  /** Missing for roles that cannot set the schedule. */
+  scheduleHref?: string;
+}) {
+  return (
+    <Panel kind="free" subtitle="Para quien llama pidiendo turno">
+      <p className="bg-base-200/60 rounded-field text-base-content/70 flex items-center gap-2.5 px-3.5 py-3 text-sm">
+        <CalendarOffIcon aria-hidden="true" className="size-4.5 shrink-0" />
+        <span>
+          Todavía no hay un horario de atención guardado. Mientras tanto se
+          puede agendar a cualquier hora, salvo en los días y horarios sin
+          atención.
+          {scheduleHref ? null : " Un administrador puede cargarlo."}
+        </span>
+      </p>
+      {scheduleHref ? (
+        <Link
+          href={scheduleHref}
+          className="text-primary-ink flex min-h-11 items-center self-start text-sm font-semibold hover:underline"
+        >
+          Configurar los horarios
+        </Link>
+      ) : null}
+    </Panel>
+  );
+}
+
+/**
  * Answers "when is there a place?" for a new appointment of the chosen length,
  * a week at a time from today: how many still fit each day, morning or
  * afternoon, and every free start of the picked day with its places.
@@ -304,7 +338,7 @@ export function FreeSlots({
   onBook,
 }: {
   now: Date;
-  settings: ScheduleSettings;
+  settings: Schedule;
   exceptions: ScheduleException[];
   appointments: AppointmentSummary[];
   /** Missing for roles that cannot create appointments. */

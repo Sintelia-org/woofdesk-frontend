@@ -472,11 +472,13 @@ export function FormDateTimePicker<T extends FieldValues>({
   name,
   id,
   className,
+  timeLabel = "Hora del turno (de este dispositivo)",
   ...props
 }: Omit<
   DatePickerPopoverProps,
   "value" | "onChange" | "name" | "min" | "max"
 > & {
+  timeLabel?: string;
   control: Control<T>;
   name: FieldPathByValue<T, string>;
 }) {
@@ -499,7 +501,7 @@ export function FormDateTimePicker<T extends FieldValues>({
       />
       <Input
         type="time"
-        aria-label="Hora del turno (de este dispositivo)"
+        aria-label={timeLabel}
         aria-describedby={props["aria-describedby"]}
         aria-invalid={invalid}
         className="w-28 shrink-0"

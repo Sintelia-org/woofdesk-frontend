@@ -3,10 +3,7 @@ import type {
   AppointmentState,
   AppointmentSummary,
 } from "@/features/appointments/schemas";
-import type {
-  ScheduleException,
-  ScheduleSettings,
-} from "@/features/schedule/schemas";
+import type { Schedule, ScheduleException } from "@/features/schedule/schemas";
 import { localDate } from "@/features/shared/format";
 
 /**
@@ -14,7 +11,7 @@ import { localDate } from "@/features/shared/format";
  * below instead of API data, to review how the dashboard behaves when busy.
  * The page shows a notice while it is on. Set to false to use the API again.
  */
-export const SHOW_EXAMPLE_AGENDA = true;
+export const SHOW_EXAMPLE_AGENDA = false;
 
 // Negative ids never collide with real records; actions on them fail in the API.
 const staff = [
@@ -56,7 +53,8 @@ const PAST_DAYS = 40;
 const AHEAD_DAYS = 31;
 const CLOSURE_IN_DAYS = 3;
 
-const settings: ScheduleSettings = {
+const settings: Schedule = {
+  configured: true,
   days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
     weekday,
     open: weekday !== 7,

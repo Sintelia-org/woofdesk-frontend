@@ -15,7 +15,7 @@ fuentes:
   - backend:src/main/java/com/peluqueria/turnos/pet/PetService.java
   - backend:src/main/java/com/peluqueria/turnos/breed/Breed.java
 backend_ref: 0f52ed1
-verificado: 2026-12-21
+verificado: 2026-12-28
 ---
 
 # Clientes y mascotas
@@ -48,11 +48,10 @@ verificado: 2026-12-21
 
 ## Totales arriba de las tablas
 
-- **Clientes** muestra el total, los activos y los inactivos. Salen de dos `GET /api/clients?size=1` (`active=true` y `active=false`), leyendo `totalElements`. El total es la suma.
-- **Mascotas** muestra las activas, el total registrado y una barra con las activas por tamaño, incluido "Sin informar" (el tamaño es opcional).
+- **Clientes** muestra el total, los activos y los inactivos (`GET /api/clients/summary`). El total es la suma.
+- **Mascotas** muestra las activas, el total registrado y una barra con las activas por tamaño (`GET /api/pets/summary`). `UNKNOWN` es "Sin informar": el tamaño es opcional.
 - Los totales no siguen la búsqueda ni el filtro de estado de la tabla: son siempre de toda la organización.
-- Sus claves (`["clients", orgId, "counts"]` y `["pets", orgId, "summary"]`) cuelgan de las que ya invalidan los modales, así que se refrescan al crear, editar, activar o desactivar.
-- **El backend no cuenta mascotas por tamaño.** `/api/pets` no filtra por tamaño y devuelve hasta 100 por página, así que el frontend recorre todas las páginas de activas y cuenta. Se eligió esto para no tocar el backend. Si los planteles llegan a miles de mascotas, reemplazarlo por un endpoint de totales.
+- Sus claves (`["clients", orgId, "summary"]` y `["pets", orgId, "summary"]`) cuelgan de las que ya invalidan los modales, así que se refrescan al crear, editar, activar o desactivar.
 
 ## Problemas conocidos
 

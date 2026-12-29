@@ -5,9 +5,9 @@ export const roleLabels: Record<string, string> = {
 };
 export const roleDescriptions: Record<string, string> = {
   ADMIN:
-    "Administra el equipo, los usuarios y el catálogo. Puede completar, reabrir y eliminar turnos.",
+    "Administra el equipo, los usuarios, los horarios y el catálogo. Puede completar, volver a agendar y eliminar turnos.",
   RECEPTIONIST:
-    "Consulta la agenda y administra clientes, mascotas y turnos agendados.",
+    "Consulta la agenda y administra clientes, mascotas, turnos agendados y ventas.",
   GROOMER:
     "Consulta clientes, mascotas, servicios y agenda. No modifica registros.",
 };
