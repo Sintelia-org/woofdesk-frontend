@@ -101,6 +101,34 @@ export function Panel({
   );
 }
 
+/** A short notice inside a panel: what happens first, then the detail. */
+export function PanelNote({
+  Icon,
+  title,
+  children,
+}: {
+  Icon: LucideIcon;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="bg-base-200/60 rounded-field flex flex-1 items-center gap-3 self-stretch px-3.5 py-3">
+      <span
+        aria-hidden="true"
+        className="bg-secondary/40 text-neutral flex size-9 shrink-0 items-center justify-center rounded-full"
+      >
+        <Icon className="size-4.5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-bold">{title}</p>
+        {children ? (
+          <p className="text-base-content/70 mt-0.5 text-xs">{children}</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 /** A panel whose data is still loading or failed to load. */
 export function PanelPlaceholder({
   kind,

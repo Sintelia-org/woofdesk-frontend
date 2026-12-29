@@ -15,7 +15,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PawTrail } from "@/components/backdrop";
+import { ViewBackdrop } from "@/components/backdrop";
 import { ErrorState } from "@/components/error";
 import { ErrorAlert } from "@/components/forms";
 import { LoadingScreen } from "@/components/loading";
@@ -266,8 +266,8 @@ function OnboardingFlow({
   const timezone = organizationQuery.data?.timezone ?? deviceTimezone();
 
   return (
-    <div className="bg-canvas text-base-content relative flex min-h-screen flex-col overflow-hidden">
-      <PawTrail className="text-secondary/30 pointer-events-none absolute bottom-10 left-6 hidden lg:block" />
+    <div className="text-base-content relative isolate flex min-h-screen flex-col overflow-hidden">
+      <ViewBackdrop />
 
       <header className="border-base-300 bg-base-100/90 relative z-10 border-b">
         <div className="mx-auto flex max-w-340 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3.5 sm:px-6">

@@ -16,7 +16,10 @@ import {
   type DataPerPage,
 } from "@/components/table";
 import { ClientModal, ToggleClientModal } from "@/components/modals/clients";
-import { ClientsSummary } from "@/features/clients/components/clients-summary";
+import {
+  ClientsSummary,
+  useClientsSummary,
+} from "@/features/clients/components/clients-summary";
 import { getClients } from "@/features/clients/requests";
 import { type Client } from "@/features/clients/schemas";
 import { useSession } from "@/features/session/session.client";
@@ -52,6 +55,7 @@ export default function ClientsPage() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const totals = useClientsSummary().data;
   const columns: TableColumn<Client>[] = [
     {
       label: "Nombre",
@@ -123,6 +127,7 @@ export default function ClientsPage() {
       >
         <ActiveFilter
           value={active}
+          totals={totals}
           onChange={(value) => {
             setActive(value);
             setPage(1);

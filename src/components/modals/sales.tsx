@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { FormDateTimePicker } from "@/components/date";
 import { DetailTitle } from "@/components/detail";
 import { ErrorState } from "@/components/error";
-import { HangingSign } from "@/components/hanging-sign";
+import { CalendarLeaf, RestingState, Unset } from "@/components/grooming-marks";
 import {
   AlertWithMutationModal,
   Modal,
@@ -279,16 +279,31 @@ export function SalesModal({
           >
             {salesQuery.data.map((sale) => (
               <li key={sale.id} className="flex items-center gap-3 py-3">
+                <CalendarLeaf date={new Date(sale.soldAt)} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold break-words">
                     {sale.description}
                   </p>
                   <p className="text-base-content/70 text-xs">
-                    {appointmentDate(sale.soldAt)},{" "}
-                    {sale.paymentMethod
-                      ? paymentLabels[sale.paymentMethod].toLowerCase()
-                      : "pago sin registrar"}
-                    . Registró {sale.createdBy}
+                    <time dateTime={sale.soldAt}>
+                      <span className="sr-only">
+                        {format(new Date(sale.soldAt), "d 'de' MMMM", {
+                          locale: es,
+                        })}{" "}
+                      </span>
+                      A las {format(new Date(sale.soldAt), "HH:mm")}
+                    </time>
+                    , registró{" "}
+                    <strong className="text-base-content font-semibold">
+                      {sale.createdBy}
+                    </strong>
+                  </p>
+                  <p className="text-base-content/70 text-xs">
+                    {sale.paymentMethod ? (
+                      paymentLabels[sale.paymentMethod]
+                    ) : (
+                      <Unset>Pago sin registrar</Unset>
+                    )}
                   </p>
                 </div>
                 <span className="shrink-0 text-sm font-bold tabular-nums">
@@ -312,14 +327,11 @@ export function SalesModal({
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 py-4 text-center">
-          <HangingSign label="Sin ventas" />
-          <p className="mt-2 font-bold">No hay ventas en este mes</p>
-          {canWrite ? (
-            <p className="text-base-content/70 text-sm">
-              Registrá lo que se vende en el mostrador para sumarlo a la
-              ganancia.
-            </p>
-          ) : null}
+          <RestingState title="Sin ventas en este mes">
+            {canWrite
+              ? "Registrá lo que se vende en el mostrador para sumarlo a la ganancia."
+              : null}
+          </RestingState>
         </div>
       )}
     </Modal>

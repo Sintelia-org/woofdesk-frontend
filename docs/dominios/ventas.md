@@ -18,6 +18,8 @@ Probado contra el backend de la rama `feature/agenda-y-ventas` (2026-12-28). Has
 - Se entra desde la tarjeta "Ganancia por ventas" del Resumen. No tiene ruta ni ítem en el menú, a propósito.
 - El "+" de la tarjeta abre "Registrar venta". "Ver N ventas del petshop" abre la lista del mes elegido en el Resumen.
 
+- La lista muestra cada venta con su fecha en una hoja de almanaque, la hora, quién la registró y la forma de pago. Un mes vacío muestra el perro dormido.
+
 ## Quién puede qué
 
 | Acción    | Roles               |

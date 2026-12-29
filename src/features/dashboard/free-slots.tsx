@@ -24,7 +24,7 @@ import {
   type FreeSlot,
 } from "./agenda-insights";
 import { capitalize } from "./format";
-import { Panel } from "./panel";
+import { Panel, PanelNote } from "./panel";
 
 const DAYS_PER_PAGE = 7;
 /**
@@ -252,10 +252,9 @@ function DayStarts({
         ) : null}
       </div>
       {day.closedReason ? (
-        <p className="bg-base-200/60 rounded-field text-base-content/70 flex items-center gap-2.5 px-3.5 py-3 text-sm">
-          <CalendarOffIcon aria-hidden="true" className="size-4.5 shrink-0" />
-          No se atiende ({day.closedReason}).
-        </p>
+        <PanelNote Icon={CalendarOffIcon} title="No se atiende">
+          {day.closedReason}
+        </PanelNote>
       ) : day.slots.length ? (
         halves.map((half) => (
           <div key={half.label} className="flex items-start gap-3">
@@ -283,10 +282,13 @@ function DayStarts({
           </div>
         ))
       ) : (
-        <p className="bg-base-200/60 rounded-field text-base-content/70 px-3.5 py-3 text-sm">
-          {isSameDay(day.date, now) ? "Hoy ya no" : "Este día no"} queda lugar
-          para un turno de {formatDuration(duration)}.
-        </p>
+        <PanelNote
+          Icon={CalendarOffIcon}
+          title={isSameDay(day.date, now) ? "Hoy ya no hay lugar" : "Día lleno"}
+        >
+          No entra un turno de {formatDuration(duration)}. Probá con otra
+          duración u otro día.
+        </PanelNote>
       )}
     </div>
   );
@@ -304,15 +306,11 @@ export function FreeSlotsUnconfigured({
 }) {
   return (
     <Panel kind="free" subtitle="Para quien llama pidiendo turno">
-      <p className="bg-base-200/60 rounded-field text-base-content/70 flex items-center gap-2.5 px-3.5 py-3 text-sm">
-        <CalendarOffIcon aria-hidden="true" className="size-4.5 shrink-0" />
-        <span>
-          Todavía no hay un horario de atención guardado. Mientras tanto se
-          puede agendar a cualquier hora, salvo en los días y horarios sin
-          atención.
-          {scheduleHref ? null : " Un administrador puede cargarlo."}
-        </span>
-      </p>
+      <PanelNote Icon={CalendarOffIcon} title="Falta el horario de atención">
+        Mientras tanto se puede agendar a cualquier hora, salvo en los días y
+        horarios sin atención.
+        {scheduleHref ? null : " Un administrador puede cargarlo."}
+      </PanelNote>
       {scheduleHref ? (
         <Link
           href={scheduleHref}
@@ -393,8 +391,9 @@ export function FreeSlots({
         <SelectInput
           aria-label="Duración del turno"
           size="sm"
+          label="Duración"
           searchable={false}
-          className="w-44"
+          className="w-44 sm:w-60"
           value={String(duration)}
           onValueChange={(value) => setDuration(Number(value))}
           options={durations.map((minutes) => ({

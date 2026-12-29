@@ -30,6 +30,7 @@ import { useState, type ReactNode } from "react";
 import { AppearArticle, AppearGroup, AppearItem } from "@/components/appear";
 import { DetailChip, DetailServices, DetailTitle } from "@/components/detail";
 import { ErrorState } from "@/components/error";
+import { PawCount } from "@/components/grooming-marks";
 import { GeneralHeader } from "@/components/header";
 import { NavigationLink as Link } from "@/components/layout/route-navigation";
 import { Modal } from "@/components/modal";
@@ -102,6 +103,7 @@ function MetricSkeleton({ dark = false }: { dark?: boolean }) {
 function MetricCard({
   label,
   value,
+  unit,
   detail,
   Icon,
   tone,
@@ -110,6 +112,8 @@ function MetricCard({
 }: {
   label: string;
   value: string;
+  /** Small text beside the value. */
+  unit?: string;
   detail: ReactNode;
   Icon: LucideIcon;
   tone: keyof typeof metricTones;
@@ -131,15 +135,20 @@ function MetricCard({
         <MetricSkeleton />
       ) : (
         <>
-          <p className="text-2xl leading-tight font-bold tracking-tight">
+          <p className="flex flex-wrap items-baseline gap-x-1.5 text-2xl leading-tight font-bold tracking-tight">
             <RollingNumber value={value} />
+            {unit ? (
+              <span className="text-base-content/70 text-sm font-medium tracking-normal">
+                {unit}
+              </span>
+            ) : null}
           </p>
           {/* Pinned to the card's bottom: cards in a row stretch to the
               tallest one (the dark "Ganancia del mes"), so the details line
               up along the row's foot. */}
-          <p className="text-base-content/70 [&_strong]:text-base-content mt-auto pt-1 text-xs">
+          <div className="text-base-content/70 [&_strong]:text-base-content mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs">
             {detail}
-          </p>
+          </div>
         </>
       )}
     </AppearArticle>
@@ -644,9 +653,28 @@ export function DashboardPage() {
             <MetricCard
               label="Turnos del mes"
               value={String(completed.length)}
+              unit={
+                completed.length + scheduledCount
+                  ? `de ${completed.length + scheduledCount} ${completed.length + scheduledCount === 1 ? "hecho" : "hechos"}`
+                  : undefined
+              }
               detail={
                 <>
-                  completados y <strong>{scheduledCount}</strong> programados
+                  <PawCount
+                    done={completed.length}
+                    total={completed.length + scheduledCount}
+                  />
+                  <span>
+                    {scheduledCount ? (
+                      <>
+                        <strong>{scheduledCount}</strong> por completar
+                      </>
+                    ) : completed.length ? (
+                      "Todos completados"
+                    ) : (
+                      "Sin turnos en este mes"
+                    )}
+                  </span>
                 </>
               }
               Icon={ScissorsIcon}
@@ -661,10 +689,11 @@ export function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setSalesModal("list")}
-                    className="decoration-base-content/40 cursor-pointer underline decoration-dotted underline-offset-4 hover:decoration-solid"
+                    className="text-primary-ink cursor-pointer font-semibold hover:underline"
                   >
-                    Ver <strong>{sales.length}</strong>{" "}
-                    {sales.length === 1 ? "venta" : "ventas"} del petshop
+                    {sales.length
+                      ? `Ver ${sales.length} ${sales.length === 1 ? "venta" : "ventas"} del petshop`
+                      : "Ver las ventas del petshop"}
                   </button>
                 ) : (
                   <>
@@ -705,10 +734,14 @@ export function DashboardPage() {
               label="Horas trabajadas"
               value={`${hoursFormat.format(workedMinutes / 60)} h`}
               detail={
-                <>
-                  en <strong>{workDays}</strong>{" "}
-                  {workDays === 1 ? "día" : "días"} con turnos
-                </>
+                workDays ? (
+                  <span>
+                    en <strong>{workDays}</strong>{" "}
+                    {workDays === 1 ? "día" : "días"} con turnos
+                  </span>
+                ) : (
+                  "Se suman al completar turnos"
+                )
               }
               Icon={ClockIcon}
               tone="info"
@@ -733,6 +766,7 @@ export function DashboardPage() {
               closedReason={todayClosedReason}
               appointmentsHref={`/${orgId}/turnos`}
               onDetails={setDetailId}
+              onCreate={canWrite ? () => setCreateDraft({}) : undefined}
             />
           ) : (
             // One error is enough: every day panel depends on the same data.

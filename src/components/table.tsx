@@ -25,6 +25,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { RestingState } from "@/components/grooming-marks";
 import { ErrorState } from "@/components/error";
 import { HangingSign } from "@/components/hanging-sign";
 
@@ -144,7 +145,7 @@ function TablePagination({
   const items = getPaginationItems(safePage, totalPages);
 
   return (
-    <footer className="border-base-300 flex min-h-13 shrink-0 flex-col gap-3 border-t px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+    <footer className="border-base-300 flex min-h-13 shrink-0 flex-col gap-3 border-t px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-base-content/70 text-xs">
           Mostrando {start} a {end} de {pagination.total} {itemLabel}
@@ -159,7 +160,7 @@ function TablePagination({
             }}
             size="sm"
             aria-label="Cantidad de filas por página"
-            className="w-32"
+            className="w-40"
             options={dataPerPage.map((value) => ({
               value: String(value),
               label: `${value} por página`,
@@ -439,16 +440,16 @@ function TableWorking<T extends TableNode>({
 
     return (
       <div className="border-base-300 bg-base-100 flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 rounded-2xl border p-8 text-center">
-        <HangingSign label={hasSearch ? "Sin resultados" : emptySign} />
-        <p className="text-base-content/70 mt-2 text-sm">
-          {hasSearch ? (
-            <>
+        {hasSearch ? (
+          <>
+            <HangingSign label="Sin resultados" />
+            <p className="text-base-content/70 mt-2 text-sm">
               No hay resultados para <strong>{searchInput}</strong>
-            </>
-          ) : (
-            emptyText
-          )}
-        </p>
+            </p>
+          </>
+        ) : (
+          <RestingState title={emptySign}>{emptyText}</RestingState>
+        )}
         {!hasSearch && onAdd ? (
           <Button type="button" size="sm" onClick={onAdd}>
             <PlusIcon className="size-4" aria-hidden="true" />

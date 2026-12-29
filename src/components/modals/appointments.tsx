@@ -1,4 +1,5 @@
 "use client";
+import { Unset } from "@/components/grooming-marks";
 import { FormDateTimePicker } from "@/components/date";
 import { FormSelect, SelectInput } from "@/components/select-input";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -973,17 +974,19 @@ export function AppointmentDetailsModal({
               label="Quién lo atiende"
               className="sm:col-span-2"
             >
-              {appointment.employees.length
-                ? appointment.employees
-                    .map((employee) => employee.name)
-                    .join(", ")
-                : "Sin asignar"}
+              {appointment.employees.length ? (
+                appointment.employees
+                  .map((employee) => employee.name)
+                  .join(", ")
+              ) : (
+                <Unset>Sin asignar</Unset>
+              )}
             </DetailFact>
           </dl>
 
           {appointment.state === "CANCELLED" ? (
             <DetailNote Icon={CircleXIcon} title="Motivo de la cancelación">
-              {appointment.cancelReason || "Sin motivo cargado."}
+              {appointment.cancelReason || <Unset>Sin motivo cargado</Unset>}
             </DetailNote>
           ) : null}
 
@@ -1010,7 +1013,7 @@ export function AppointmentDetailsModal({
           />
 
           <DetailNote Icon={NotebookPenIcon} title="Observaciones">
-            {appointment.info || "Sin observaciones."}
+            {appointment.info || <Unset>Sin observaciones</Unset>}
           </DetailNote>
 
           <p className="text-base-content/60 flex items-start gap-2 text-xs">

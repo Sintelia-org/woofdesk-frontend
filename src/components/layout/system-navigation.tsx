@@ -24,11 +24,14 @@ import {
 } from "@/components/shadcn/tooltip";
 import { ErrorAlert } from "@/components/forms";
 import { useSession, useLogout } from "@/features/session/session.client";
-import { initials, roleLabels } from "@/features/shared/format";
+import { initials } from "@/features/shared/format";
 import { getErrorMessage } from "@/lib/query";
 import { cn } from "@/lib/cn";
 import { navigationSections } from "@/utils/sections";
 
+// "Café liso": a plain dark menu. Spacing alone separates the groups, and only
+// the current view is marked, with a faint wash, a coral icon and a paw.
+//
 // The open and collapsed menus are the same elements: the content keeps the
 // open width and the <aside> clips it, so icons never move and labels only
 // fade. Swapping two layouts made the menu jump while its width animated.
@@ -163,11 +166,11 @@ function NavItem({
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex h-11 shrink-0 items-center rounded-lg text-xs focus-visible:outline-white",
+          "relative flex h-11 shrink-0 items-center rounded-lg text-sm focus-visible:outline-white",
           rowWidth(collapsed),
           active
-            ? "bg-primary text-primary-content font-semibold"
-            : "text-base-200 hover:bg-base-100/5",
+            ? "bg-base-100/10 text-neutral-content font-semibold"
+            : "text-base-300 hover:text-neutral-content font-medium",
         )}
       >
         <IconBox>
@@ -175,13 +178,11 @@ function NavItem({
             aria-hidden="true"
             className={cn(
               "size-4.5",
-              active ? "text-neutral" : "text-secondary",
+              active ? "text-primary" : "text-secondary",
             )}
           />
         </IconBox>
-        <span className={cn("min-w-0 flex-1 truncate", fade(collapsed))}>
-          {label}
-        </span>
+        <span className={cn("min-w-0 truncate", fade(collapsed))}>{label}</span>
         {active ? (
           <>
             <PawPrintIcon
@@ -189,17 +190,17 @@ function NavItem({
               fill="currentColor"
               strokeWidth={1}
               className={cn(
-                "text-neutral mr-3 size-3.5 shrink-0",
+                "text-primary ml-2 size-3.5 shrink-0",
                 fade(collapsed),
               )}
             />
-            {/* The collapsed pill has no room for the trailing paw. */}
+            {/* The collapsed row has no room beside the icon. */}
             <PawPrintIcon
               aria-hidden="true"
               fill="currentColor"
               strokeWidth={1}
               className={cn(
-                "bg-neutral text-primary absolute -right-1 -bottom-1 size-4.5 rounded-full p-0.75 transition-[opacity,scale] motion-reduce:transition-none",
+                "text-primary absolute right-1 bottom-1 size-3 transition-[opacity,scale] motion-reduce:transition-none",
                 collapsed
                   ? "scale-100 opacity-100 delay-150 duration-200"
                   : "scale-50 opacity-0 duration-100",
@@ -241,60 +242,18 @@ function NavigationContent({
     >
       <div className="flex flex-col gap-6">
         <Brand collapsed={collapsed} onToggle={onToggle} />
-        <div
-          title={collapsed ? orgName : undefined}
-          className={cn(
-            "bg-base-100/5 flex h-11 shrink-0 items-center overflow-hidden rounded-xl",
-            rowWidth(collapsed),
-          )}
-        >
-          <IconBox>
-            <span
-              aria-hidden="true"
-              className="text-neutral-content text-xs font-bold"
-            >
-              {initials(orgName)}
-            </span>
-          </IconBox>
-          <span className={cn("min-w-0 pr-3", fade(collapsed))}>
-            <span className="text-neutral-content block truncate text-xs font-semibold">
-              {orgName}
-            </span>
-            <span className="text-secondary/70 block truncate text-xs">
-              Espacio de trabajo
-            </span>
-          </span>
-        </div>
-        <nav aria-label="Navegación principal" className="flex flex-col gap-3">
-          {navigationSections.map((section, index) => {
+        <nav aria-label="Navegación principal" className="flex flex-col gap-5">
+          {navigationSections.map((section) => {
             const items = section.items.filter(
               (item) => !item.adminOnly || session.data?.role === "ADMIN",
             );
             return (
-              <div key={section.label} className="flex flex-col gap-1">
-                {/* One fixed-height row for the section name and, collapsed,
-                    its divider, so rows do not shift vertically. */}
-                <div className="relative h-6 shrink-0">
-                  <p
-                    className={cn(
-                      "text-secondary/80 absolute inset-y-0 left-0 flex items-center px-3 text-xs font-semibold whitespace-nowrap",
-                      fade(collapsed),
-                    )}
-                  >
-                    {section.label}
-                  </p>
-                  {index ? (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "bg-secondary/25 absolute top-1/2 left-2 h-px w-7 transition-opacity motion-reduce:transition-none",
-                        collapsed
-                          ? "opacity-100 delay-100 duration-200"
-                          : "opacity-0 duration-100",
-                      )}
-                    />
-                  ) : null}
-                </div>
+              <div
+                key={section.label}
+                role="group"
+                aria-label={section.label}
+                className="flex flex-col"
+              >
                 {items.map((item) => {
                   const href = `/${org}${item.href}`;
                   return (
@@ -316,15 +275,14 @@ function NavigationContent({
           })}
         </nav>
       </div>
-      <footer className="flex flex-col gap-2">
+      <footer className="flex flex-col">
         <RailTip label="Centro de ayuda" show={collapsed}>
           <Link
             href={`/${org}/ayuda`}
             onClick={onNavigate}
             className={cn(
-              "text-base-200 hover:bg-base-100/5 flex h-11 shrink-0 items-center rounded-lg border text-xs focus-visible:outline-white",
+              "text-base-300 hover:text-neutral-content flex h-11 shrink-0 items-center rounded-lg text-sm font-medium focus-visible:outline-white",
               rowWidth(collapsed),
-              collapsed ? "border-transparent" : "border-secondary/25",
             )}
           >
             <IconBox>
@@ -338,16 +296,33 @@ function NavigationContent({
             </span>
           </Link>
         </RailTip>
-        <span
-          aria-hidden="true"
-          className={cn("bg-secondary/25 my-1 h-px", rowWidth(collapsed))}
-        />
-        <RailTip label={userName} show={collapsed}>
+        <RailTip label="Cerrar sesión" show={collapsed}>
+          <button
+            type="button"
+            disabled={logout.isPending}
+            onClick={() => logout.mutate()}
+            className={cn(
+              "text-base-300 hover:text-neutral-content flex h-11 shrink-0 cursor-pointer items-center rounded-lg text-sm font-medium focus-visible:outline-white",
+              rowWidth(collapsed),
+            )}
+          >
+            <IconBox>
+              <LogOutIcon
+                aria-hidden="true"
+                className="text-secondary size-4.5"
+              />
+            </IconBox>
+            <span className={cn("min-w-0 truncate", fade(collapsed))}>
+              {logout.isPending ? "Cerrando…" : "Cerrar sesión"}
+            </span>
+          </button>
+        </RailTip>
+        <RailTip label={`${userName}, ${orgName}`} show={collapsed}>
           <Link
             href={`/${org}/configuracion/cuenta`}
             onClick={onNavigate}
             className={cn(
-              "hover:bg-base-100/5 flex h-11 shrink-0 items-center rounded-lg focus-visible:outline-white",
+              "hover:bg-base-100/5 mt-2 flex h-11 shrink-0 items-center rounded-lg focus-visible:outline-white",
               rowWidth(collapsed),
             )}
           >
@@ -360,32 +335,14 @@ function NavigationContent({
               </span>
             </IconBox>
             <span className={cn("min-w-0 pr-3", fade(collapsed))}>
-              <span className="text-neutral-content block truncate text-xs font-semibold">
+              <span className="text-neutral-content block truncate text-sm font-semibold">
                 {userName}
               </span>
               <span className="text-secondary/80 block truncate text-xs">
-                {roleLabels[session.data?.role ?? ""]}
+                {orgName}
               </span>
             </span>
           </Link>
-        </RailTip>
-        <RailTip label="Cerrar sesión" show={collapsed}>
-          <button
-            type="button"
-            disabled={logout.isPending}
-            onClick={() => logout.mutate()}
-            className={cn(
-              "text-secondary hover:text-neutral-content hover:bg-base-100/5 flex h-11 shrink-0 cursor-pointer items-center rounded-lg text-xs focus-visible:outline-white",
-              rowWidth(collapsed),
-            )}
-          >
-            <IconBox>
-              <LogOutIcon aria-hidden="true" className="size-4" />
-            </IconBox>
-            <span className={cn("min-w-0 truncate", fade(collapsed))}>
-              {logout.isPending ? "Cerrando…" : "Cerrar sesión"}
-            </span>
-          </button>
         </RailTip>
         <ErrorAlert
           message={logout.error ? getErrorMessage(logout.error) : undefined}

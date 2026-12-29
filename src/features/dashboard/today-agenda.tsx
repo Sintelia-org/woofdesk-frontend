@@ -1,14 +1,22 @@
 import { format, isSameDay } from "date-fns";
 import { es } from "date-fns/locale";
-import { CalendarOffIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
+import {
+  CalendarOffIcon,
+  CheckIcon,
+  CoffeeIcon,
+  PlusIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { Fragment } from "react";
+import { RestingState, Unset } from "@/components/grooming-marks";
 import { nameTone } from "@/components/header";
 import { NavigationLink as Link } from "@/components/layout/route-navigation";
+import { Button } from "@/components/shadcn/button";
 import type { AppointmentSummary } from "@/features/appointments/schemas";
 import { cn } from "@/lib/cn";
 import type { AgendaDay } from "./agenda-insights";
 import { capitalize } from "./format";
-import { Panel } from "./panel";
+import { Panel, PanelNote } from "./panel";
 
 const time = (value: string) => format(new Date(value), "HH:mm");
 
@@ -166,6 +174,7 @@ export function UpcomingAgenda({
   closedReason,
   appointmentsHref,
   onDetails,
+  onCreate,
   className,
 }: {
   days: AgendaDay[];
@@ -173,8 +182,36 @@ export function UpcomingAgenda({
   closedReason: string | null;
   appointmentsHref: string;
   onDetails: (id: number) => void;
+  /** Missing for roles that cannot create appointments. */
+  onCreate?: () => void;
   className?: string;
 }) {
+  const next = days.slice(1).find((day) => day.items.length)?.items[0];
+  if (days.length === 1 && !days[0].items.length)
+    return (
+      <Panel
+        className={className}
+        kind="upcoming"
+        subtitle="Hoy y los próximos días con turnos"
+      >
+        <RestingState
+          className="flex-1 py-4"
+          title={closedReason ? "Hoy no se atiende" : "Hoy se descansa"}
+          action={
+            onCreate ? (
+              <Button type="button" size="sm" onClick={onCreate}>
+                <PlusIcon aria-hidden="true" className="size-4" />
+                Dar un turno
+              </Button>
+            ) : undefined
+          }
+        >
+          {closedReason
+            ? `${closedReason}. Tampoco hay turnos en el próximo mes.`
+            : "No hay turnos para hoy ni para el próximo mes."}
+        </RestingState>
+      </Panel>
+    );
   return (
     <Panel
       className={className}
@@ -224,26 +261,32 @@ export function UpcomingAgenda({
                   {markAt === items.length ? <NowMark now={now} /> : null}
                 </ol>
               ) : (
-                <p className="bg-base-200/60 rounded-field text-base-content/70 flex flex-1 items-center gap-2.5 self-start px-3.5 py-3 text-sm">
-                  {closedReason ? (
+                <PanelNote
+                  Icon={closedReason ? CalendarOffIcon : CoffeeIcon}
+                  title={closedReason ? "Hoy no se atiende" : "Hoy se descansa"}
+                >
+                  {closedReason ? `${closedReason}. ` : null}
+                  {next ? (
                     <>
-                      <CalendarOffIcon
-                        aria-hidden="true"
-                        className="size-4.5 shrink-0"
-                      />
-                      Hoy no se atiende ({closedReason}).
+                      El próximo es{" "}
+                      <strong className="text-base-content">
+                        {next.petName}
+                      </strong>
+                      , el{" "}
+                      {format(new Date(next.datetime), "EEEE d 'a las' HH:mm", {
+                        locale: es,
+                      })}
+                      .
                     </>
-                  ) : (
-                    "Hoy no hay turnos agendados."
-                  )}
-                </p>
+                  ) : null}
+                </PanelNote>
               )}
             </li>
           );
         })}
         {days.length === 1 ? (
-          <li className="text-base-content/70 pt-3 pl-16 text-sm">
-            No hay más turnos agendados en el próximo mes.
+          <li className="pt-3 pl-16 text-sm">
+            <Unset>Después de hoy, nada más en el próximo mes</Unset>
           </li>
         ) : null}
       </ol>

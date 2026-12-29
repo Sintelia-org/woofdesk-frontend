@@ -6,7 +6,11 @@ import { ChevronDownIcon, XIcon } from "lucide-react";
 import { ErrorAlert } from "@/components/forms";
 import { LoadingSpinner } from "@/components/loading";
 import { Field } from "@/components/shadcn/field";
-import { PickerOptions, PickerSearch } from "@/components/select-input";
+import {
+  PickerOptions,
+  PickerSearch,
+  pickerPanelClassName,
+} from "@/components/select-input";
 import {
   Popover,
   PopoverContent,
@@ -120,16 +124,16 @@ export function RecordSelect({
             <span className={!required && value ? "pr-7" : undefined}>
               <ChevronDownIcon
                 aria-hidden="true"
-                className="text-base-content/50 size-4 shrink-0 group-data-[state=open]:rotate-180"
+                className="text-base-content/60 group-data-[state=open]:text-primary-ink size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180"
               />
             </span>
           </PopoverTrigger>
           <PopoverContent
             aria-label={`Seleccionar ${label.toLowerCase()}`}
             align="start"
-            sideOffset={0}
+            sideOffset={8}
             collisionPadding={12}
-            className="picker-content z-[70] flex max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-t-none"
+            className={pickerPanelClassName}
           >
             <PickerSearch
               value={search}

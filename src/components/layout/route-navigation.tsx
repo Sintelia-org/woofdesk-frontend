@@ -135,9 +135,9 @@ export function NavigationViewport({ children }: { children: ReactNode }) {
         </div>
         {covered ? (
           // Same skeleton as the route's loading.tsx, so the hand-off from
-          // the pending transition to the loading boundary is not visible. It
-          // spans the same box as <main>, so the paw trail lines up exactly.
-          <div className="bg-canvas absolute inset-0 z-30">
+          // the pending transition to the loading boundary is not visible. No
+          // background: the hidden view already shows the layout's backdrop.
+          <div className="absolute inset-0 z-30">
             <RouteSkeleton pathname={targetPathname} />
           </div>
         ) : null}

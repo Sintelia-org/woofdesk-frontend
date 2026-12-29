@@ -1,6 +1,5 @@
 import { TableLoading } from "@/components/table";
 import { cn } from "@/lib/cn";
-import { PawTrail } from "./backdrop";
 
 const gridPageClassName =
   "grid-page flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8";
@@ -99,9 +98,9 @@ export function HeaderSkeleton({
 export function ToolbarSkeleton({ filters = 0 }: { filters?: number }) {
   return (
     <div className="border-base-300 bg-base-100 rounded-box flex shrink-0 flex-wrap items-center gap-3 border p-3">
-      <Bone className="h-9 w-full sm:max-w-sm" />
+      <Bone className="rounded-field h-11 w-full sm:max-w-sm" />
       {Array.from({ length: filters }, (_, index) => (
-        <Bone key={index} className="h-9 w-40" />
+        <Bone key={index} className="rounded-field h-11 w-full sm:w-64" />
       ))}
     </div>
   );
@@ -287,7 +286,6 @@ export function RouteSkeleton({ pathname }: { pathname: string }) {
       aria-busy="true"
       className={scrolls ? scrollPageClassName : gridPageClassName}
     >
-      <PawTrail className="text-secondary/25 absolute bottom-6 left-6 -z-10" />
       <span className="sr-only">Cargando vista…</span>
       <HeaderSkeleton
         button={!isSettings && config.button}

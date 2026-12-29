@@ -7,6 +7,7 @@ fuentes:
   - src/features/dashboard/pending-queue.tsx
   - src/features/dashboard/daily-income-chart.tsx
   - src/features/dashboard/panel.tsx
+  - src/components/grooming-marks.tsx
   - src/features/dashboard/rolling-number.tsx
   - src/features/sales/requests.ts
   - src/components/modals/sales.tsx
@@ -23,7 +24,7 @@ verificado: 2026-12-28
 
 1. Encabezado con el selector de fecha (define el mes) y "Nuevo turno".
 2. Aviso del onboarding, si corresponde.
-3. Los 4 totales del mes: "Ganancia del mes" como tarjeta destacada (fondo oscuro, barra con la parte que viene de turnos y la de ventas) y las otras tres con el mismo degradé suave. Todas compactas y alineadas a la izquierda: ícono de color (sin fondo) y título, debajo el valor, y el detalle ("completados y programados", "Ver N ventas del petshop", etc.) al pie de la tarjeta, así queda alineado en toda la fila.
+3. Los 4 totales del mes: "Ganancia del mes" como tarjeta destacada (fondo oscuro, barra con la parte que viene de turnos y la de ventas) y las otras tres con el mismo degradé suave. Todas compactas y alineadas a la izquierda: ícono de color (sin fondo) y título, debajo el valor, y el detalle ("N por completar" con una huella por turno, "Ver N ventas del petshop", etc.) al pie de la tarjeta, así queda alineado en toda la fila.
 4. Los paneles del día, en filas de cinco columnas:
    - Fila 1: "Próximos turnos" (dos columnas) | "Para resolver" (tres).
    - Fila 2: "¿Cuándo hay lugar?" a lo ancho.
@@ -63,6 +64,11 @@ Está apagada. Con `SHOW_EXAMPLE_AGENDA = true` en `example-agenda.ts`, el Resum
 - Los ids son negativos: completar, cancelar, asignar o ver la raza de esos turnos falla en la API. "Agendar" desde "¿Cuándo hay lugar?" crea un turno real.
 - **Hay que apagarlo (`false`) antes de publicar.**
 
+### Textos de apoyo
+
+- "Turnos del mes" muestra los completados sobre el total ("0 de 2 hechos") y una huella por turno, pintada si está completado. Con más de 10 turnos, una barra.
+- Las huellas, hojas y el perro son decorativos: el texto de al lado dice lo mismo.
+
 ## Fecha elegida
 
 - El selector es un día, no un mes. El mes de ese día define todos los totales y el gráfico.
@@ -84,6 +90,7 @@ Todos salen de un solo pedido de turnos: 28 días atrás y 31 adelante (el lími
 - Diseño "Almanaque al costado" (variante D): hoy siempre, y después los próximos 5 días que tienen turnos (hasta 31 días adelante). Los cancelados no aparecen; de hoy se ven también los completados.
 - Cada día es un bloque con su fecha en el margen: "Hoy" o el día abreviado, el número grande y cuántos turnos tiene ("–" si hoy no se atiende). El margen queda fijo mientras se scrollea ese día.
 - Cada turno es una fila que abre el detalle: círculo con la inicial de la mascota (su color sale del nombre, así se repite de un día a otro), nombre y "Mant." si es de mantenimiento, servicios y quién atiende ("sin asignar" en ámbar), y a la derecha la hora de entrada y de salida. Los completados llevan un tilde sobre el círculo y el texto atenuado.
+- Si hoy no hay turnos pero sí más adelante, el día muestra "Hoy se descansa" (o "Hoy no se atiende", con el motivo) y cuál es el próximo. Si no hay nada en todo el mes, el panel muestra el perro dormido y, a quien puede crear turnos, "Dar un turno".
 - El recordatorio (deshabilitado) quedó solo en el detalle del turno, no en cada fila.
 - Hoy lleva una marca con la hora actual: una pastilla con la hora y una línea coral.
 - Con el contenido ancho, la altura de la fila la marca "Para resolver" (mínimo 24rem) y la lista scrollea adentro. Al cargar, se desplaza hasta la marca de "Ahora". En anchos chicos la lista se ve entera.
@@ -103,7 +110,7 @@ Todos salen de un solo pedido de turnos: 28 días atrás y 31 adelante (el lími
 
 ### Para resolver
 
-Lista todos los pendientes en filas de la misma altura, sea cual sea el tipo: ícono del tipo, título y una línea con día, hora y cliente (o el motivo, si quedó fuera del horario), la acción principal, con la variante de botón del sistema que corresponde a lo que hace ("Completar" primaria, "Asignar" secundaria, "Cambiar fecha" neutral, "Cancelar turno" de peligro), y "⋯" con las demás ("Editar turno", "Cancelar turno"). Arriba se filtra por tipo, con cuántos hay de cada uno. Muestra 5 filas y "Ver los N" despliega el resto. Al resolver un pendiente, su fila desaparece. "Asignar" abre la lista del personal en un desplegable, sin agrandar la fila.
+Lista todos los pendientes en filas de la misma altura, sea cual sea el tipo: hoja de almanaque con la fecha, título, una línea con día de la semana, hora y cliente, y una etiqueta del color del tipo que dice cuánto falta o pasó ("Hace 21 días", "Mañana") o el motivo, si quedó fuera del horario; después, la acción principal, con la variante de botón del sistema que corresponde a lo que hace ("Completar" primaria, "Asignar" secundaria, "Cambiar fecha" neutral, "Cancelar turno" de peligro), y "⋯" con las demás ("Editar turno", "Cancelar turno"). Arriba se filtra por tipo, con cuántos hay de cada uno. Muestra 5 filas y "Ver los N" despliega el resto. Al resolver un pendiente, su fila desaparece. "Asignar" abre la lista del personal en un desplegable, sin agrandar la fila.
 
 | Pendiente                     | Cuándo                                                                                    | Acción                                                      |
 | ----------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |

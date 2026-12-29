@@ -809,8 +809,9 @@ export function AppointmentCalendar({
           />
           <SelectInput
             size="sm"
-            className="w-28"
+            className="h-8 w-28 sm:w-40"
             aria-label="Vista del calendario"
+            label="Vista"
             value={state.view}
             disabled={pendingId !== undefined}
             options={[

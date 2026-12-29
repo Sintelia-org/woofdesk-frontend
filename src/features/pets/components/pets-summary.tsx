@@ -27,19 +27,21 @@ const percent = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 0,
 });
 
-/** Active and total pets, and the active ones split by size. */
-export function PetsSummary() {
+/** Shared by the summary and the state filter's counts. */
+export function usePetsSummary() {
   const orgId = useSession().data?.orgId;
-  const summaryQuery = useQuery<
-    Awaited<ReturnType<typeof getPetsSummary>>,
-    ServerError
-  >({
+  return useQuery<Awaited<ReturnType<typeof getPetsSummary>>, ServerError>({
     queryKey: ["pets", orgId, "summary"],
     queryFn: getPetsSummary,
     enabled: Boolean(orgId),
     retry: false,
     refetchOnWindowFocus: false,
   });
+}
+
+/** Active and total pets, and the active ones split by size. */
+export function PetsSummary() {
+  const summaryQuery = usePetsSummary();
 
   if (summaryQuery.isPending) return <SizeSummarySkeleton />;
   if (summaryQuery.isError)

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Unset } from "@/components/grooming-marks";
 import { AppearArticle, AppearGroup } from "@/components/appear";
 import { InfoNote } from "@/components/banner";
 import { MonthlyDatePicker } from "@/components/date";
@@ -503,7 +504,7 @@ function Exceptions({ orgId }: { orgId: number }) {
                     {exceptionWhen(item)}
                   </p>
                   <p className="text-base-content/70 truncate text-xs">
-                    {item.reason ?? "Sin motivo"}
+                    {item.reason ?? <Unset>Sin motivo</Unset>}
                   </p>
                 </div>
                 <button
